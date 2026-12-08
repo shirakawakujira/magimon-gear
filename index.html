@@ -556,10 +556,10 @@ function result(g,line){
 const NORMAL=[{k:'e_ghoul',n:'ハカアサリ'},{k:'e_snake',n:'ジャビト'},{k:'e_migo',n:'ユゴスン'},{k:'e_byak',n:'ホシカケ'},{k:'e_moon',n:'ツキガエル'},{k:'e_hunt',n:'カリタテ'},{k:'e_shan',n:'ウロコドリ'},{k:'e_tcho',n:'ヤミコビト'},{k:'e_gaunt',n:'ヨルノッペ'},{k:'e_zomb',n:'ヨミガエリ'},{k:'e_rat',n:'ヒトガオネズ'}];
 const BOSS=[{k:'e_tick',n:'ハグルマン'},{k:'e_cthu',n:'シズミガミ'},{k:'e_hast',n:'ナノラヌオウ'}];
 const BOSS2=[{k:'e_kao',n:'クラヤミノカオ',mech:'feint'},{k:'e_tob',n:'スベテノトビラ',mech:'double'},{k:'e_haha',n:'モリノオオハハ',mech:'heal'}];
-const ED=[{n:'やさしい',x:.6,hp:.7,atk:.7,gw:.5,sp:.8,dr:.6},{n:'ふつう',x:1,hp:1,atk:1,gw:.38,sp:1,dr:1},{n:'むずかしい',x:1.6,hp:1.4,atk:1.4,gw:.3,sp:1.2,dr:1.5}];
+const ED=[{n:'やさしい',x:.6,hp:.7,atk:.7,gw:.5,sp:.8,dr:.6},{n:'ふつう',x:1,hp:1,atk:1,gw:.38,sp:1,dr:1},{n:'むずかしい',x:1.6,hp:2.2,bhp:3.6,atk:1.6,gw:.3,sp:1.2,dr:1.5}];
 function foes(d){d=d??1;const e=ED[d];const a=NORMAL.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
  const BL=d===2?BOSS2:BOSS,b=BL[Math.floor(Math.random()*BL.length)];
- return a.slice(0,4).map((x,i)=>({k:x.k,n:x.n,hp:Math.round((14+i*8)*e.hp),atk:Math.max(1,Math.round((3+i*1.5)*e.atk)),boss:false})).concat([{k:b.k,n:b.n,hp:Math.round(50*e.hp),atk:Math.round(9*e.atk),boss:true,mech:b.mech}])}
+ return a.slice(0,4).map((x,i)=>({k:x.k,n:x.n,hp:Math.round((14+i*8)*e.hp),atk:Math.max(1,Math.round((3+i*1.5)*e.atk)),boss:false})).concat([{k:b.k,n:b.n,hp:Math.round(50*(e.bhp||e.hp)),atk:Math.round(9*e.atk),boss:true,mech:b.mech}])}
 function startExp(d){d=d??1;
  if(S.hunger<1){pose('sa',1.8);emote('sweat');setMode('msg');say('おなかが すいて\nたたかえない…');return}
  if(S.mood<1){pose('sa',1.8);emote('anger');setMode('msg');say('きぶんが のらない…\nこえを かけてあげて');return}
