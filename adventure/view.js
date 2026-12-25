@@ -9,6 +9,7 @@
   const KCOL = { ayame: [COL.kuro, COL.aya], kamado: [COL.hino, COL.guta], wada: [COL.fuka, COL.mina], fubuki: [COL.kaze, COL.itu], kadomori: [COL.tate, COL.kado], kagami: [COL.teke, COL.aya] };
   const AMB = { cave: .8, mine: .34, tower: .3, chase: .3, void: .16, star: 0, sea: 0, fire: .1, ice: 0, forest: 0 };
   const DUST = { forest: [0xb8d8a8, 0x7ad86a], fire: [0xc08060, 0x8a4a38], sea: [0x8ae0d0, 0x4a9c9c], ice: [0xffffff, 0xc8dcff], star: [0xe0c8ff, 0xffe08a], void: [0xe07ac0, 0x8a4ab0] };
+  const Z = 2;   // 画面は2倍の細かさで描く。景色は2×2でひとつぶ、主人公だけ1×1の細かいドット
   let sc = null, game = null, w = null, st = null;
 
   class Pool {
@@ -39,7 +40,7 @@
       ['sign', 'dummy', 'title', 'sky_forest', 'far_forest', 'mid_forest', 'near_forest'].forEach(k => { if (!M.sheet[k]) L.image(k, `assets/${k}.png`); }); L.spritesheet('deco_forest', 'assets/deco_forest.png', { frameWidth: 24, frameHeight: 32 }); L.spritesheet('decob_forest', 'assets/decob_forest.png', { frameWidth: 80, frameHeight: 96 });
     }
     create() {
-      sc = this; this.cameras.main.setBackgroundColor(0x0a0614); this.cameras.main.setRoundPixels(true);
+      sc = this; this.cameras.main.setBackgroundColor(0x0a0614); this.cameras.main.setRoundPixels(true).setOrigin(0, 0).setZoom(Z);
       for (const [k, d, a] of [['bk', 6.5], ['ring', 8], ['mon', 9], ['foe', 10], ['hero', 11], ['front', 12], ['top', 17]]) P[k] = new Pool(d, a); P.glow = new Pool(15, 1); P.water = new TPool(8.5, 'water', 40); P.steam = new TPool(8.4, 'steam', 40);
       for (const [k, d] of [['low', 8.2], ['mid', 11.5], ['fluid', 13], ['part', 14], ['ui', 18]]) G[k] = this.add.graphics().setDepth(d);
       G.add = this.add.graphics().setDepth(14.5); G.add.setBlendMode('ADD');
@@ -65,7 +66,7 @@
   }
   function clear() { chunks.forEach(c => { c.o.destroy(); sc.textures.remove(c.k); }); chunks = []; stat.forEach(o => o.destroy()); stat = []; par.forEach(o => o.destroy()); par = []; ps = []; fxs = []; shocks = []; amb = []; }
   function build(world) {   // 地形を塗って、かざりを置く
-    clear(); w = world; st = w.st; W = game.scale.width; H = game.scale.height; mkDark(); const th = st.theme, p = PAINT.plan(st);
+    clear(); w = world; st = w.st; W = game.scale.width / Z; H = game.scale.height / Z; mkDark(); const th = st.theme, p = PAINT.plan(st);
     par.push(sc.add.image(0, 0, 'sky_' + th).setOrigin(0).setScrollFactor(0).setDepth(0)); for (const [k, f, d] of [['far', .12, 1], ['mid', .3, 2], ['near', .55, 3]]) { const o = sc.add.tileSprite(0, 0, W, 320, k + '_' + th).setOrigin(0).setScrollFactor(0).setDepth(d); o.f = f; par.push(o); }
     for (let cy = 0; cy * 256 < p.ph; cy++) for (let cx = 0; cx * 256 < p.pw; cx++) { const q = PAINT.chunk(p, cx, cy); if (!q) continue; const k = `ch${cx}_${cy}`; if (sc.textures.exists(k)) sc.textures.remove(k); const T = sc.textures.createCanvas(k, q.w, q.h), im = new ImageData(new Uint8ClampedArray(q.d.buffer), q.w, q.h); T.context.putImageData(im, 0, 0); T.refresh(); chunks.push({ k, o: sc.add.image(cx * 256, cy * 256, k).setOrigin(0).setDepth(5) }); }
     // 草や石のかざり
@@ -82,7 +83,7 @@
     reset();
   }
   function reset() { camX = w.P.x - W / 2; camY = w.P.y - H * .6; snap = true; shake = sq = flash = 0; gateT = {}; cpOn = { 0: 1 }; hold = null; npcHide = {}; bossFlash = 0; heroPose = chg = null; ghost = []; act = {}; ps = []; fxs = []; shocks = []; look = 0; thaw = 0; }
-  function resize() { if (!sc) return; W = game.scale.width; H = game.scale.height; if (w) { mkDark(); par.forEach((o, i) => { if (i) o.setSize(W, 320); }); } snap = true; }
+  function resize() { if (!sc) return; W = game.scale.width / Z; H = game.scale.height / Z; if (w) { mkDark(); par.forEach((o, i) => { if (i) o.setSize(W, 320); }); } snap = true; }
 
   // ---- つぶ、輪、1回だけの絵 ----
   function burst(x, y, n, cols, sp = 90, o = E0) { if (reduced) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = o.a != null ? o.a + (rnd() - .5) * (o.w || 1) : rnd() * 7, v = sp * (.35 + rnd() * .75), r = o.r || 6; ps.push({ x: x + (rnd() - .5) * r, y: y + (rnd() - .5) * (o.ry ?? r), vx: Math.cos(a) * v + (o.vx || 0), vy: Math.sin(a) * v, g: o.g ?? 260, l: (o.l || .5) * (.6 + rnd() * .6), c: cols[Math.floor(rnd() * cols.length)], s: o.s || (rnd() < .35 ? 3 : 2), t: 0, d: o.d || 0 }); } if (ps.length > 520) ps.splice(0, ps.length - 520); }
@@ -176,7 +177,7 @@
   // ---- 毎コマ ----
   const bulI = {}; M.bul.forEach((k, i) => { bulI[k] = i * 2; });
   function draw(dt, o = {}) {
-    if (!w || !par.length) return; W = game.scale.width; H = game.scale.height; t += dt; const p = w.P, cam = sc.cameras.main, f8 = Math.floor(t * 14) % 8, th = st.theme; for (const k in G) G[k].clear(); lights.length = 0; reduced = o.low;
+    if (!w || !par.length) return; W = game.scale.width / Z; H = game.scale.height / Z; t += dt; const p = w.P, cam = sc.cameras.main, f8 = Math.floor(t * 14) % 8, th = st.theme; for (const k in G) G[k].clear(); lights.length = 0; reduced = o.low;
     // カメラ
     const LW = st.w * 16, LH = st.h * 16; let tx, ty; look += ((p.face * 36 + p.vx * .13) - look) * Math.min(1, dt * 3);
     if (hold) { tx = hold.x - W / 2; ty = hold.y - H * .55; } else if (w.lock && w.bossOn) { const A = w.lock; tx = A[2] - A[0] <= W ? (A[0] + A[2]) / 2 - W / 2 : clamp(p.x - W / 2, A[0] - 8, A[2] + 8 - W); ty = clamp(p.y - H * .72, A[3] + 40 - H, A[3] + 40 - H); } else { tx = p.x + look - W / 2; ty = p.y - H * (p.climb || p.swim ? .52 : .64) + (p.vy > 250 ? 30 : 0); }
@@ -296,7 +297,7 @@
   function kasane(K, f8) {
     const c = KCOL[K.k], bob = Math.sin(t * 3) * 3, f = K.cd > .45 ? 2 + Math.floor(t * 10) % 2 : Math.floor(t * 3) % 2, p = w.P, left = K.life - K.t, a = left < 1.6 && Math.floor(t * 14) % 2 ? .5 : 1, big = K.t < .25 ? 1 + (1 - K.t / .25) * 1.2 : 1;
     if (K.k === 'ayame') { for (const q of K.pl) { const g = G.mid, x = q.x, y = q.y; g.lineStyle(3, 0x1f7a34, a).lineBetween(x - 40, y + 1, x + 40, y + 1); g.lineStyle(1, 0xffe0f0, a).lineBetween(x - 40, y, x + 40, y); for (let i = -3; i <= 3; i++) g.lineStyle(1, 0xff8ac0, .5 * a).lineBetween(x + i * 12, y, x + i * 5, y + 9); g.fillStyle(0xff8ac0, a).fillRect(x - 41, y - 2, 4, 4).fillRect(x + 38, y - 2, 4, 4); } im('ring', 'k_ayame', f, K.x, K.y + bob + 40, { oy: 1, a: .95 * a, s: big }); }
-    else if (K.k === 'kagami') { const h = heroFrame(p); im('hero', 'mage2', h, K.x, p.y + 1, { oy: 43 / 44, fx: p.face > 0 && !p.climb, a }); glow(K.x, p.y - 16, 40, 0x8af0d0, .5); light(K.x, p.y - 16, 80); if (rnd() < .5) burst(K.x, p.y - 14, 1, COL.teke, 30, { g: -20, r: 24 }); }
+    else if (K.k === 'kagami') { const h = heroFrame(p); im('hero', 'mage2', h, K.x, p.y + 1, { s: fine('mage2'), oy: 43 / 44, fx: p.face > 0 && !p.climb, a }); glow(K.x, p.y - 16, 40, 0x8af0d0, .5); light(K.x, p.y - 16, 80); if (rnd() < .5) burst(K.x, p.y - 14, 1, COL.teke, 30, { g: -20, r: 24 }); }
     else if (K.k === 'wada') { im('mon', 'k_wada', Math.floor(t * 8) % 4, p.x - p.face * 4, p.y + 16, { oy: 1, fx: p.face < 0, a }); for (let i = -2; i <= 2; i++) im('front', 'waterhead', (f8 + i + 8) % 8, p.x + i * 20, p.y + 14 + Math.sin(t * 9 + i) * 2, { s: .8, a: .9 * a }); if (rnd() < .9) burst(p.x - p.face * 34, p.y + 10, 2, COL.fuka, 130, { a: UP - p.face * .8, w: 1 }); }
     else if (K.k === 'kadomori') { im('hero', 'k_kadomori', p.dash ? 2 + Math.floor(t * 16) % 2 : Math.floor(t * (Math.abs(p.vx) > 20 ? 9 : 3)) % 2, p.x, p.y + 1, { oy: 1, fx: p.face < 0, a, r: p.dash ? p.dash.y * p.face * .4 : 0 }); if (p.dash && rnd() < .9) ghost.push({ x: p.x, y: p.y, f: 2, t: 0, c: 0x8a94ff, k: 'k_kadomori', fx: p.face < 0 }); }
     else im('mon', 'k_' + K.k, f, K.x, K.y + bob + 34, { oy: 1, fx: p.face < 0, a, s: big });
@@ -308,17 +309,18 @@
   function heroFrame(p) {
     if (heroPose != null) return heroPose === 18 ? 18 + Math.floor(t * 4) % 2 : heroPose; if (w.over > 0) return p.ground || w.over > .5 ? 17 : 16; if (p.hurt > 0) return 16; if (p.dash) return 22;
     if (p.climb) return 14 + (p.climbMove ? Math.floor(t * 8) % 2 : 0); if (p.stick) return 14; if (p.castT < .17 && p.castDir) return p.castDir[1] < 0 ? 12 : p.castDir[1] > 0 ? 13 : 11; if (p.pull) return 22; if (p.swim && !p.ground) return 20 + Math.floor(t * 4) % 2;
-    if (!p.ground) return p.vy < 30 || p.water ? 9 : 10; if (Math.abs(p.vx) > 25 && !p.water) return 3 + Math.floor(t * 13) % 6; return blink > 3.25 ? 2 : Math.floor(t * 2.2) % 2;
+    if (!p.ground) return p.vy < 30 || p.water ? 9 : 10; if (Math.abs(p.vx) > 25 && !p.water && !GAME.cut) return 3 + Math.floor(t * 13) % 6; return blink > 3.25 ? 2 : Math.floor(t * 2.2) % 2;
   }
   function morph(p, dt) {   // 着がえ: 金の陣が足もとから頭へのぼり、光の中で姿が変わる
     const a = chg; chg += dt; const y = p.y - 4 - 44 * clamp((a - .15) / .7, 0, 1), k = a < .15 ? a / .15 : a > 1 ? Math.max(0, 1 - (a - 1) / .3) : 1; im('hero', 'ring_gold', Math.floor(t * 14) % 8, p.x, y, { a: k, s: .62 }); im('hero', 'ring_gold', Math.floor(t * 10) % 8, p.x, p.y - 2, { a: k * .8, s: .9 }); glow(p.x, p.y - 20, 50 + 50 * clamp(a, 0, 1), 0xffe08a, .7 * k); light(p.x, p.y - 20, 120 * k);
     if (rnd() < .8) burst(p.x, y, 1, COL.gold, 50, { r: 26, ry: 4, g: -90, l: .6 }); if (a < .85 && chg >= .85) { skin = 'mage'; sq = .3; doFlash(0xfff6d0, .55); burst(p.x, p.y - 20, 46, [0xffd24a, 0xffffff, 0xb070f0, 0x6ee0e8], 190, { g: 120, l: 1 }); shock(p.x, p.y - 20, 110, 0xffe08a, .6, 4); } if (chg > 1.4) chg = null;
   }
+  const fine = k => 44 / M.sheet[k][0];   // 細かいドットの絵を、景色と同じ大きさにそろえる
   function hero(dt, o) {
-    const p = w.P; sq += (0 - sq) * Math.min(1, dt * 11); blink = (blink + dt) % 3.4; ghost = ghost.filter(g => (g.t += dt) < .28); for (const g of ghost) if (g.t >= 0) im('mon', g.k || skin, g.f, g.x, g.y + 1, { oy: g.k ? 1 : 43 / 44, fx: g.fx, fill: g.c, a: .5 * (1 - g.t / .28) });
+    const p = w.P; sq += (0 - sq) * Math.min(1, dt * 11); blink = (blink + dt) % 3.4; ghost = ghost.filter(g => (g.t += dt) < .28); for (const g of ghost) if (g.t >= 0) im('mon', g.k || skin, g.f, g.x, g.y + 1, { s: g.k ? 1 : fine(skin), oy: g.k ? 1 : 43 / 44, fx: g.fx, fill: g.c, a: .5 * (1 - g.t / .28) });
     if (p.launch > .1 && rnd() < .7) ghost.push({ x: p.x, y: p.y, f: 9, t: .06, c: 0xff9a3a, fx: p.face < 0 });
     if (p.dead > 0) return; if (w.kas && w.kas.k === 'kadomori') return; if (p.inv > 0 && !GAME.cut && !w.over && Math.floor(t * 18) % 2 && !w.kas) return;
-    const f = heroFrame(p), q = { oy: 43 / 44, fx: (p.stick ? p.face < 0 : p.face < 0 && !p.climb), sx: 1 - sq * .8, sy: 1 + sq }; if (chg != null) morph(p, dt); im('hero', skin, f, p.x, p.y + 1, q); if (chg != null && chg > .25 && chg < 1.25) im('hero', skin, f, p.x, p.y + 1, { ...q, fill: 0xfff6d0, a: chg < .85 ? Math.min(1, (chg - .25) / .4) : (1.25 - chg) / .4 }); if (p.water && rnd() < .6) burst(p.x, p.y, 1, COL.fuka, 70, { r: 18, l: .3 }); if (p.wind && rnd() < .5) burst(p.x, p.y - 10, 1, COL.kaze, 40, { r: 24, g: -60, l: .3 });
+    const f = heroFrame(p), q = { oy: 43 / 44, fx: (p.stick ? p.face < 0 : p.face < 0 && !p.climb), sx: (1 - sq * .8) * fine(skin), sy: (1 + sq) * fine(skin) }; if (chg != null) morph(p, dt); im('hero', skin, f, p.x, p.y + 1, q); if (chg != null && chg > .25 && chg < 1.25) im('hero', skin, f, p.x, p.y + 1, { ...q, fill: 0xfff6d0, a: chg < .85 ? Math.min(1, (chg - .25) / .4) : (1.25 - chg) / .4 }); if (p.water && rnd() < .6) burst(p.x, p.y, 1, COL.fuka, 70, { r: 18, l: .3 }); if (p.wind && rnd() < .5) burst(p.x, p.y - 10, 1, COL.kaze, 40, { r: 24, g: -60, l: .3 });
     if (w.bubble > 0) { const a = w.bubble < 1.5 && Math.floor(t * 12) % 2 ? .35 : .9; im('front', 'bubbig', Math.floor(t * 3) % 2, p.x, p.y - 16, { a, s: 1 + Math.sin(t * 4) * .03 }); }
     if (w.bond >= 100 && !w.kas) { glow(p.x, p.y - 16, 34 + Math.sin(t * 6) * 4, 0xffd24a, .32); if (rnd() < .3) burst(p.x, p.y, 1, COL.gold, 30, { r: 26, g: -80, l: .7 }); }
   }
@@ -391,7 +393,7 @@
   }
   // 画面のつぶだけを動かす (会話中)
   const V = window.VIEW = {
-    COL, KCOL, ready: false, boot(parent, s) { const E = Phaser.Scale; game = V.game = new Phaser.Game({ type: Phaser.AUTO, parent, pixelArt: true, banner: false, disableContextMenu: true, audio: { noAudio: true }, input: { keyboard: false, mouse: false, touch: false, gamepad: false }, scale: { mode: E.NONE, width: s.w, height: s.h, zoom: s.z }, scene: Main }); return game; },
-    load, build, clear() { clear(); w = null; for (const k in P) P[k].end(); for (const k in G) G[k].clear(); if (darkI) darkI.visible = false; sc.flashR.setVisible(false); }, reset, resize, on, draw, burst, shock, quake, flash: doFlash, sprite, setWorld(x) { w = x; }, focus(h) { hold = h; }, pose(p) { heroPose = p; }, thaw(v) { thaw = v; }, tease: k => { npcHide[k] = 1; }, snap() { snap = true; }, change() { chg = 0; }, zoom(v) { const c = game.canvas, x = w.P.x - camX, y = w.P.y - 22 - camY; if (reduced && v > 1) return; c.style.transition = 'transform .4s'; if (v > 1) c.style.transformOrigin = `${x / W * 100}% ${y / H * 100}%`; c.style.transform = v > 1 ? `scale(${v})` : ''; }, get skin() { return skin; }, set skin(v) { skin = v; }, get stop() { return stop; }, set stop(v) { stop = v; }, get t() { return t; }, toScreen: (x, y) => [x - camX, y - camY],
+    COL, KCOL, ready: false, boot(parent, s) { const E = Phaser.Scale; game = V.game = new Phaser.Game({ type: Phaser.AUTO, parent, pixelArt: true, banner: false, disableContextMenu: true, audio: { noAudio: true }, input: { keyboard: false, mouse: false, touch: false, gamepad: false }, scale: { mode: E.NONE, width: s.w * Z, height: s.h * Z, zoom: s.z / Z }, scene: Main }); return game; },
+    load, build, clear() { clear(); w = null; for (const k in P) P[k].end(); for (const k in G) G[k].clear(); if (darkI) darkI.visible = false; sc.flashR.setVisible(false); }, reset, resize, fit(s) { const g = game.scale; if (s.w * Z === g.width && s.h * Z === g.height && s.z / Z === g.zoom) return; g.setZoom(s.z / Z); g.resize(s.w * Z, s.h * Z); resize(); }, on, draw, burst, shock, quake, flash: doFlash, sprite, setWorld(x) { w = x; }, focus(h) { hold = h; }, pose(p) { heroPose = p; }, thaw(v) { thaw = v; }, tease: k => { npcHide[k] = 1; }, snap() { snap = true; }, change() { chg = 0; }, zoom(v) { const c = game.canvas, x = w.P.x - camX, y = w.P.y - 22 - camY; if (reduced && v > 1) return; c.style.transition = 'transform .4s'; if (v > 1) c.style.transformOrigin = `${x / W * 100}% ${y / H * 100}%`; c.style.transform = v > 1 ? `scale(${v})` : ''; }, get skin() { return skin; }, set skin(v) { skin = v; }, get stop() { return stop; }, set stop(v) { stop = v; }, get t() { return t; }, toScreen: (x, y) => [x - camX, y - camY],
   };
 })();
