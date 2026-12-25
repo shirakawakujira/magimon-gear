@@ -6,7 +6,7 @@
 
   // ---- 入力 ----
   const KEY = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyZ: 'jump', KeyX: 'cast', KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyK: 'jump', KeyJ: 'cast', Space: 'jump' }, WASD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK'];
-  const MK = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyZ: 'ok', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', KeyJ: 'ok', KeyK: 'ok', KeyX: 'back', Backspace: 'back', Escape: 'menu' };
+  const MK = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyZ: 'ok', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', KeyJ: 'ok', KeyK: 'ok', KeyX: 'back', KeyQ: 'tl', KeyE: 'tr', Backspace: 'back', Escape: 'menu' };
   const keys = {}, touch = {}, tap = {}, q = { swap: 0, sel: null }; let pad = {}, padPrev = {}, padRep = 0;
   function setDevice(d) { if (device !== d) { device = d; document.body.dataset.dev = d; hintNow(true); } }
   const inMenu = () => UI.top();
@@ -26,7 +26,7 @@
     let g = null; try { g = [...navigator.getGamepads()].find(p => p && p.connected); } catch (e) {} if (!g) { pad = {}; return; }
     const b = i => !!(g.buttons[i] && g.buttons[i].pressed), ax = g.axes[0] || 0, ay = g.axes[1] || 0; pad = { l: ax < -.4 || b(14), r: ax > .4 || b(15), u: ay < -.5 || b(12), d: ay > .5 || b(13), jump: b(0) || b(1), cast: b(2) || b(3) };
     const now = { L: b(4), R: b(5), st: b(9), a: b(0), b: b(1), l: pad.l, r: pad.r, u: pad.u, d: pad.d }, hit = k => now[k] && !padPrev[k]; if (Object.values(now).some(Boolean) || pad.cast) { setDevice('pad'); SND.init(); }
-    if (inMenu()) { padRep -= dt; for (const k of 'lrud') if (hit(k) || (now[k] && padRep < 0)) { UI.key(k); padRep = hit(k) ? .35 : .12; } if (hit('a')) UI.key('ok'); if (hit('b')) UI.key('back'); if (hit('st')) UI.key(UI.top().id === 'dlg' ? 'menu' : 'ok'); if (now.a || now.b) prev = { jump: true, cast: true }; }
+    if (inMenu()) { padRep -= dt; for (const k of 'lrud') if (hit(k) || (now[k] && padRep < 0)) { UI.key(k); padRep = hit(k) ? .35 : .12; } if (hit('a')) UI.key('ok'); if (hit('b')) UI.key('back'); if (hit('L')) UI.key('tl'); if (hit('R')) UI.key('tr'); if (hit('st')) UI.key(UI.top().id === 'dlg' ? 'menu' : 'ok'); if (now.a || now.b) prev = { jump: true, cast: true }; }
     else if (state === 'play') { if (hit('L')) q.swap = -1; if (hit('R')) q.swap = 1; if (hit('st')) pause(); } padPrev = now;
   }
   function input() {
@@ -95,6 +95,7 @@
   function scene(fn) { cut++; settle = 1; release(); UI.hint(''); return line = line.then(async () => { try { await fn(); } catch (e) { console.error(e); } cut--; release(); }); }
   const story = (k, o) => scene(() => UI.say(D.SCENE[k], cmd(o)));
   const cmd = () => async (c, a, skip) => {
+    if (c === 'change') { UI.magic = 1; if (skip) { VIEW.skin = 'mage'; return; } VIEW.zoom(2); VIEW.pose(24); await wait(550); SND.se('kasane'); VIEW.change(); await wait(1000); SND.se('join'); VIEW.pose(18); await wait(1200); VIEW.pose(null); VIEW.zoom(1); await wait(350); return; }   // 現代の服から魔法使いの姿へ
     if (c === 'bgm') SND.bgm(a[0]); else if (c === 'thaw') { SND.se('burn'); VIEW.burst(w.P.x + 36, w.P.y - 20, 30, VIEW.COL.hino, 120, { g: -60 }); for (let i = 0; i <= 10; i++) { VIEW.thaw(i / 10); if (!skip) await wait(60); } VIEW.thaw(1); SND.se('freeze'); VIEW.flash(0xffffff, .5); if (!skip) await wait(300); }
     else if (c === 'slide') { if (!skip) { await UI.still(a[0], true); await wait(300); } } else if (c === 'slideoff') await UI.still(0, false); else if (c === 'navioff') { SND.se('warp', .8, .7); await UI.still(0, false); if (!skip) await wait(400); }
   };
@@ -112,10 +113,10 @@
   // ---- ステージの開始と終わり ----
   const partyOpt = P => ({ party: P, know: UI.joined(), tier: Object.fromEntries(D.ORDER.map(f => [f, SAVE.tierOf(f)])) });
   async function enter(k) {
-    id = k; state = 'load'; await UI.iris(false); UI.load(true, D.LOAD[Math.floor(Math.random() * D.LOAD.length)]); SND.bgm(null, .4); await wait(30); const st = ST[k].build(), S = SAVE.S, p = SAVE.perks(); S.last = k; UI.preload(['face', 'navi', ...D.ORDER, ...D.ORDER.map(SAVE.formOf), ...(st.rush || [st.boss]).map(b => 'b_' + b)]); await VIEW.load(st);
+    id = k; state = 'load'; await UI.iris(false); UI.load(true, D.LOAD[Math.floor(Math.random() * D.LOAD.length)]); SND.bgm(null, .4); await wait(30); const st = ST[k].build(), S = SAVE.S, p = SAVE.perks(); S.last = k; UI.preload(['face', 'face_m', 'navi', ...D.ORDER, ...D.ORDER.map(SAVE.formOf), ...(st.rush || [st.boss]).map(b => 'b_' + b)]); await VIEW.load(st);
     const seenJoin = Object.keys(S.join); w = C.createWorld(st, { ...partyOpt(UI.party(k)), diff: S.diff, maxHp: (S.diff < 1 ? 8 : 5) + p.hp, bond: 0, bondRate: p.bond, ringMax: p.ring, gapMul: p.gap, seenJoin, seed: 1 + Math.floor(Math.random() * 1e6), ...(GAME.hook ? GAME.hook(k) : null) }); if (S.chest[k]) { w.chest = 1; } if (S.talk.hound && k === '5-2' && S.join.kado) w.trig.hound = 1;
-    VIEW.pend = null; pend = null; VIEW.build(w); VIEW.pose(null); VIEW.got = S.shard[k] || 0; UI.reset(); UI.hud(w, true); $('hud').hidden = false; document.body.classList.add('play'); deaths = 0; acc = 0; slow = 0; VIEW.stop = 0; paused = false; cut = 0; release(); await wait(60);
-    UI.load(false); state = 'play'; GAME.w = w; cut++; SND.bgm(BGM[st.bgm]); UI.card('st', D.AREA[st.area].n + (k === '0-1' ? '' : '　' + k), st.name); await UI.iris(true); cut--; const s = 'pre_' + k; if (D.SCENE[s] && !S.talk[s]) { S.talk[s] = 1; await wait(900); if (state === 'play') await story(s); }
+    VIEW.pend = null; pend = null; VIEW.build(w); VIEW.pose(null); VIEW.got = S.shard[k] || 0; VIEW.skin = S.talk.join_hino ? 'mage' : 'me'; UI.magic = 0; UI.reset(); UI.hud(w, true); $('hud').hidden = false; document.body.classList.add('play'); deaths = 0; acc = 0; slow = 0; VIEW.stop = 0; paused = false; cut = 0; release(); await wait(60);
+    UI.load(false); state = 'play'; GAME.w = w; cut++; SND.bgm(BGM[st.bgm]); UI.card('st', k === '0-1' ? 'マギモンネットワーク' : D.AREA[st.area].n + '　' + k, st.name); await UI.iris(true); cut--; const s = 'pre_' + k; if (D.SCENE[s] && !S.talk[s]) { S.talk[s] = 1; await wait(900); if (state === 'play') await story(s); }
     return new Promise(r => { leave = r; });
   }
   function out() { document.body.classList.remove('play'); $('hud').hidden = true; UI.hint(''); state = 'idle'; w = GAME.w = null; VIEW.clear(); }

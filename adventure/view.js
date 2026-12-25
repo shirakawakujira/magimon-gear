@@ -29,7 +29,7 @@
   }
   const E0 = {};
   let P = {}, G = {}, ps = [], fxs = [], shocks = [], amb = [], lights = [], chunks = [], stat = [], par = [];
-  let t = 0, camX = 0, camY = 0, look = 0, shake = 0, snap = true, sq = 0, blink = 0, flash = 0, flashC = 0xffffff, dark = null, darkI = null, L0 = null, gateT = {}, cpOn = {}, hold = null, zoomT = 0, npcHide = {}, bossT = 0, bossFlash = 0, thaw = 0, heroPose = null, ghost = [], act = {}, W = 480, H = 270, reduced = false;
+  let skin = 'mage', chg = null, t = 0, camX = 0, camY = 0, look = 0, shake = 0, snap = true, sq = 0, blink = 0, flash = 0, flashC = 0xffffff, dark = null, darkI = null, L0 = null, gateT = {}, cpOn = {}, hold = null, zoomT = 0, npcHide = {}, bossT = 0, bossFlash = 0, thaw = 0, heroPose = null, ghost = [], act = {}, W = 480, H = 270, reduced = false;
 
   class Main extends Phaser.Scene {
     constructor() { super('Main'); }
@@ -81,7 +81,7 @@
     for (let i = 0; i < 46; i++) amb.push({ x: rnd() * W, y: rnd() * H, s: rnd(), t: rnd() * 9, k: rnd() });
     reset();
   }
-  function reset() { camX = w.P.x - W / 2; camY = w.P.y - H * .6; snap = true; shake = sq = flash = 0; gateT = {}; cpOn = { 0: 1 }; hold = null; npcHide = {}; bossFlash = 0; heroPose = null; ghost = []; act = {}; ps = []; fxs = []; shocks = []; look = 0; thaw = 0; }
+  function reset() { camX = w.P.x - W / 2; camY = w.P.y - H * .6; snap = true; shake = sq = flash = 0; gateT = {}; cpOn = { 0: 1 }; hold = null; npcHide = {}; bossFlash = 0; heroPose = chg = null; ghost = []; act = {}; ps = []; fxs = []; shocks = []; look = 0; thaw = 0; }
   function resize() { if (!sc) return; W = game.scale.width; H = game.scale.height; if (w) { mkDark(); par.forEach((o, i) => { if (i) o.setSize(W, 320); }); } snap = true; }
 
   // ---- つぶ、輪、1回だけの絵 ----
@@ -310,11 +310,15 @@
     if (p.climb) return 14 + (p.climbMove ? Math.floor(t * 8) % 2 : 0); if (p.stick) return 14; if (p.castT < .17 && p.castDir) return p.castDir[1] < 0 ? 12 : p.castDir[1] > 0 ? 13 : 11; if (p.pull) return 22; if (p.swim && !p.ground) return 20 + Math.floor(t * 4) % 2;
     if (!p.ground) return p.vy < 30 || p.water ? 9 : 10; if (Math.abs(p.vx) > 25 && !p.water) return 3 + Math.floor(t * 13) % 6; return blink > 3.25 ? 2 : Math.floor(t * 2.2) % 2;
   }
+  function morph(p, dt) {   // 着がえ: 金の陣が足もとから頭へのぼり、光の中で姿が変わる
+    const a = chg; chg += dt; const y = p.y - 4 - 44 * clamp((a - .15) / .7, 0, 1), k = a < .15 ? a / .15 : a > 1 ? Math.max(0, 1 - (a - 1) / .3) : 1; im('hero', 'ring_gold', Math.floor(t * 14) % 8, p.x, y, { a: k, s: .62 }); im('hero', 'ring_gold', Math.floor(t * 10) % 8, p.x, p.y - 2, { a: k * .8, s: .9 }); glow(p.x, p.y - 20, 50 + 50 * clamp(a, 0, 1), 0xffe08a, .7 * k); light(p.x, p.y - 20, 120 * k);
+    if (rnd() < .8) burst(p.x, y, 1, COL.gold, 50, { r: 26, ry: 4, g: -90, l: .6 }); if (a < .85 && chg >= .85) { skin = 'mage'; sq = .3; doFlash(0xfff6d0, .55); burst(p.x, p.y - 20, 46, [0xffd24a, 0xffffff, 0xb070f0, 0x6ee0e8], 190, { g: 120, l: 1 }); shock(p.x, p.y - 20, 110, 0xffe08a, .6, 4); } if (chg > 1.4) chg = null;
+  }
   function hero(dt, o) {
-    const p = w.P; sq += (0 - sq) * Math.min(1, dt * 11); blink = (blink + dt) % 3.4; ghost = ghost.filter(g => (g.t += dt) < .28); for (const g of ghost) if (g.t >= 0) im('mon', g.k || 'mage', g.f, g.x, g.y + 1, { oy: g.k ? 1 : 43 / 44, fx: g.fx, fill: g.c, a: .5 * (1 - g.t / .28) });
+    const p = w.P; sq += (0 - sq) * Math.min(1, dt * 11); blink = (blink + dt) % 3.4; ghost = ghost.filter(g => (g.t += dt) < .28); for (const g of ghost) if (g.t >= 0) im('mon', g.k || skin, g.f, g.x, g.y + 1, { oy: g.k ? 1 : 43 / 44, fx: g.fx, fill: g.c, a: .5 * (1 - g.t / .28) });
     if (p.launch > .1 && rnd() < .7) ghost.push({ x: p.x, y: p.y, f: 9, t: .06, c: 0xff9a3a, fx: p.face < 0 });
     if (p.dead > 0) return; if (w.kas && w.kas.k === 'kadomori') return; if (p.inv > 0 && !GAME.cut && !w.over && Math.floor(t * 18) % 2 && !w.kas) return;
-    const f = heroFrame(p); im('hero', 'mage', f, p.x, p.y + 1, { oy: 43 / 44, fx: (p.stick ? p.face < 0 : p.face < 0 && !p.climb), sx: 1 - sq * .8, sy: 1 + sq }); if (p.water && rnd() < .6) burst(p.x, p.y, 1, COL.fuka, 70, { r: 18, l: .3 }); if (p.wind && rnd() < .5) burst(p.x, p.y - 10, 1, COL.kaze, 40, { r: 24, g: -60, l: .3 });
+    const f = heroFrame(p), q = { oy: 43 / 44, fx: (p.stick ? p.face < 0 : p.face < 0 && !p.climb), sx: 1 - sq * .8, sy: 1 + sq }; if (chg != null) morph(p, dt); im('hero', skin, f, p.x, p.y + 1, q); if (chg != null && chg > .25 && chg < 1.25) im('hero', skin, f, p.x, p.y + 1, { ...q, fill: 0xfff6d0, a: chg < .85 ? Math.min(1, (chg - .25) / .4) : (1.25 - chg) / .4 }); if (p.water && rnd() < .6) burst(p.x, p.y, 1, COL.fuka, 70, { r: 18, l: .3 }); if (p.wind && rnd() < .5) burst(p.x, p.y - 10, 1, COL.kaze, 40, { r: 24, g: -60, l: .3 });
     if (w.bubble > 0) { const a = w.bubble < 1.5 && Math.floor(t * 12) % 2 ? .35 : .9; im('front', 'bubbig', Math.floor(t * 3) % 2, p.x, p.y - 16, { a, s: 1 + Math.sin(t * 4) * .03 }); }
     if (w.bond >= 100 && !w.kas) { glow(p.x, p.y - 16, 34 + Math.sin(t * 6) * 4, 0xffd24a, .32); if (rnd() < .3) burst(p.x, p.y, 1, COL.gold, 30, { r: 26, g: -80, l: .7 }); }
   }
@@ -388,6 +392,6 @@
   // 画面のつぶだけを動かす (会話中)
   const V = window.VIEW = {
     COL, KCOL, ready: false, boot(parent, s) { const E = Phaser.Scale; game = V.game = new Phaser.Game({ type: Phaser.AUTO, parent, pixelArt: true, banner: false, disableContextMenu: true, audio: { noAudio: true }, input: { keyboard: false, mouse: false, touch: false, gamepad: false }, scale: { mode: E.NONE, width: s.w, height: s.h, zoom: s.z }, scene: Main }); return game; },
-    load, build, clear() { clear(); w = null; for (const k in P) P[k].end(); for (const k in G) G[k].clear(); if (darkI) darkI.visible = false; sc.flashR.setVisible(false); }, reset, resize, on, draw, burst, shock, quake, flash: doFlash, sprite, setWorld(x) { w = x; }, focus(h) { hold = h; }, pose(p) { heroPose = p; }, thaw(v) { thaw = v; }, tease: k => { npcHide[k] = 1; }, snap() { snap = true; }, get stop() { return stop; }, set stop(v) { stop = v; }, get t() { return t; }, toScreen: (x, y) => [x - camX, y - camY],
+    load, build, clear() { clear(); w = null; for (const k in P) P[k].end(); for (const k in G) G[k].clear(); if (darkI) darkI.visible = false; sc.flashR.setVisible(false); }, reset, resize, on, draw, burst, shock, quake, flash: doFlash, sprite, setWorld(x) { w = x; }, focus(h) { hold = h; }, pose(p) { heroPose = p; }, thaw(v) { thaw = v; }, tease: k => { npcHide[k] = 1; }, snap() { snap = true; }, change() { chg = 0; }, zoom(v) { const c = game.canvas, x = w.P.x - camX, y = w.P.y - 22 - camY; if (reduced && v > 1) return; c.style.transition = 'transform .4s'; if (v > 1) c.style.transformOrigin = `${x / W * 100}% ${y / H * 100}%`; c.style.transform = v > 1 ? `scale(${v})` : ''; }, get skin() { return skin; }, set skin(v) { skin = v; }, get stop() { return stop; }, set stop(v) { stop = v; }, get t() { return t; }, toScreen: (x, y) => [x - camX, y - camY],
   };
 })();
