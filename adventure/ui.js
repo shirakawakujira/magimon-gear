@@ -101,14 +101,18 @@
   // ---- タイトル ----
   const TG = x => 254 + 5 * Math.sin(x / 74 + 1.1) + 2.5 * Math.sin(x / 23);   // 地面の高さ。tools/gen_ui.py の GY と同じ式
   const CAST = [['guta', 22], ['hime', 84], ['mata', 140], ['kagu', 194], ['hino', 238], ['kuro', 276], ['mage', 320, 18], ['fuka', 364], ['dora', 410], ['pan', 462], ['aya', 508], ['itu', 550], ['kado', 598]];
+  let started = false;
   function title() {
     return new Promise(r => { const has = SAVE.has() && Object.keys(SAVE.S.join).length > 0, S = SAVE.S, e = h('div', 'scr title'), go = v => { hide(e); r(v); }, sc = h('div', 'tsc'), logo = h('div', 'logo'), n = Object.keys(S.clear).length;
       for (let i = 0; i < 9; i++) { const q = h('i', 'tw'); q.style.cssText = `left:calc(var(--u)*${[34, 92, 168, 214, 430, 476, 560, 606, 300][i]});top:calc(var(--u)*${[70, 36, 92, 58, 84, 40, 96, 64, 140][i]});animation-delay:${-i * .53}s`; sc.append(q); } const sht = h('i', 'sht'); sht.style.cssText = 'left:calc(var(--u)*560);top:calc(var(--u)*52)'; sc.append(sht);
       for (const [k, x, f] of CAST) { const me = k === 'mage', m = me ? [66, 66] : M.sheet[k], q = h('div', '', spr(k, f || 0, me ? 1.5 : 1, { an: f == null })); q.style.cssText = `left:calc(var(--u)*${x - m[0] / 2});top:calc(var(--u)*${Math.round(TG(x)) - m[1] + 3})`; if (k === 'mage') { let j = 0; const s = q.firstChild, id = setInterval(() => { if (!s.isConnected) return clearInterval(id); s.set(18 + (j ^= 1)); }, 520); } sc.append(q); }
       const b1 = has ? btn('つづきから', () => go('cont'), 'go lg') : btn('はじめから', () => go('new'), 'go lg'), b2 = [has ? btn('はじめから', async () => { if (await pop([h('p', '', 'いまの記録は 消えてしまうよ。\nはじめから 始める？')], [['やめる', 0], ['始める', 1, 'ng']])) go('new'); }) : null, btn('引き継ぎ', () => menu('data')), btn('せってい', () => menu('set')), document.fullscreenEnabled ? btn('全画面', full) : null].filter(Boolean);
-      const tm = h('div', 'tm', b1, h('div', 'mn', ...b2), h('p', 'cr', '音楽：魔王魂 ほか ／ 効果音：Lumina SFX'));
+      const mn = [b1, h('div', 'mn', ...b2), h('p', 'cr', '音楽：魔王魂 ほか ／ 効果音：Lumina SFX')], tm = h('div', 'tm', ...(started ? mn : []));
       e._fit = () => { const W = innerWidth, H = innerHeight, S = Math.max(W / 640, H / 360), up = H - 206 * S, z = Math.max(U * .8, Math.min(W * .94 / 336, up / 134, U * 1.6)); sc.style.setProperty('--u', S + 'px'); logo.style.setProperty('--u', z + 'px'); logo.style.top = Math.max(z * 3, (up - 128 * z) * .55) + 'px'; tm.style.height = 98 * S + 'px'; };
-      e.append(sc, logo, tm); e._home = () => go('re'); e._fit(); show(e); });
+      e.append(sc, logo, tm); e._home = () => go('re'); e._fit();
+      if (!started) {   // ブラウザは、画面を押すまで音を出せない。最初の1回だけ「おしてね」を出して、曲といっしょに始める
+        const T = document.body.dataset.dev, p = h('button', 'press bt', h('span', '', T === 'touch' ? '画面を おしてね' : 'クリックか キーで はじまるよ')); p.onclick = () => { started = true; e._any = false; SND.init(); p.remove(); tm.replaceChildren(...mn); tm.classList.add('in'); e._last = b1; b1.focus({ preventScroll: true }); }; e.append(p); e._any = true;
+      } show(e); });
   }
   const full = () => { const d = document; d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen && d.documentElement.requestFullscreen().catch(() => toast('この画面では 全画面にできないみたい')); };
   function diff() { return new Promise(r => { const e = h('div', 'scr tbg'), go = v => { hide(e); r(v); }; e.append(h('div', 'pn col df', h('h2', 'c', '難しさを えらぼう'), ...[[0, 'やさしい', '体力が多くて、落ちても体力がへらない'], [1, 'ふつう', 'はじめての人に おすすめ'], [2, 'むずかしい', '敵が速くて、ボスが強い']].map(([v, a, b]) => btn(h('span', '', a), () => go(v), v === 1 ? 'go' : '')).map((b, i) => { b.append(h('small', '', ['体力が多くて、落ちても体力がへらない', 'はじめての人に おすすめ', '敵が速くて、ボスが強い'][i])); return b; }), h('p', 'sub', 'あとから「せってい」で いつでも変えられるよ'))); e.querySelector('.sub').style.textAlign = 'center'; show(e, { focus: e.querySelectorAll('.bt')[1], back: () => go(1) }); }); }

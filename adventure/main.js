@@ -13,13 +13,14 @@
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return; SND.init(); const typing = e.target.tagName === 'TEXTAREA';
     if (typing) { if (e.code === 'Escape') e.target.blur(); return; }
-    if (inMenu()) { let k = MK[e.code]; if (e.code === 'Tab') { e.preventDefault(); k = e.shiftKey ? 'l' : 'r'; } if (!k) return; e.preventDefault(); if (e.repeat && ['ok', 'back', 'menu'].includes(k)) return; const t = UI.top(); if (k === 'menu' && !(t._key && t.id === 'dlg') && !t.classList.contains('slides') && !t.classList.contains('credit')) k = 'back'; UI.key(k); return; }
+    if (inMenu()) { let k = MK[e.code]; if (e.code === 'Tab') { e.preventDefault(); k = e.shiftKey ? 'l' : 'r'; } if (UI.top()._any && !e.repeat && !/^(Shift|Alt|Control|Meta|Escape|F\d)/.test(e.code)) k = 'ok'; if (!k) return; e.preventDefault(); if (e.repeat && ['ok', 'back', 'menu'].includes(k)) return; const t = UI.top(); if (k === 'menu' && !(t._key && t.id === 'dlg') && !t.classList.contains('slides') && !t.classList.contains('credit')) k = 'back'; UI.key(k); return; }
     if (state !== 'play') return; if (['Escape', 'KeyP', 'Enter'].includes(e.code)) { e.preventDefault(); if (!e.repeat && !(e.code === 'Enter' && performance.now() - cutAt < 700 && (cutAt = performance.now()))) pause(); return; }   // 会話を送る Enter の連打では開かない
     if (KEY[e.code]) { if (!e.repeat) tap[KEY[e.code]] = true; keys[KEY[e.code]] = true; e.preventDefault(); if (e.code !== 'Space') setDevice(WASD.includes(e.code) ? 'wasd' : 'key'); else if (device === 'touch' || device === 'pad') setDevice('key'); }
     if (e.repeat) return; if (e.code === 'KeyQ') q.swap = -1; if (e.code === 'KeyE') q.swap = 1; if (/^Digit[1234]$/.test(e.code)) q.sel = +e.code[5] - 1;
   });
   addEventListener('keyup', e => { if (KEY[e.code]) keys[KEY[e.code]] = false; if (e.code === 'Space' && state === 'play' && !inMenu()) e.preventDefault(); });
-  addEventListener('pointerdown', e => { SND.init(); if (e.pointerType === 'touch') setDevice('touch'); }, true);
+  for (const k of ['pointerdown', 'pointerup', 'click']) addEventListener(k, () => SND.init(), true);   // スマホは、指を放したときに初めて音を出せる
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setDevice('touch'); }, true);
   addEventListener('contextmenu', e => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); });
   const release = () => { for (const o of [tap, keys, touch]) for (const k in o) o[k] = false; flick = null; prev = { jump: true, cast: true }; }; addEventListener('blur', release);
   function readPad(dt) {

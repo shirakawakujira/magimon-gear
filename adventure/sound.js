@@ -1,5 +1,7 @@
 // 音: 曲は途中の区間をくり返す。効果音は se.wav から切り出して鳴らす
 (function () {
+  // 押したらすぐ曲が鳴るように、タイトルの曲だけ先に読んでおく
+  const RAW = {}; { const u = `assets/${window.META.bgm.theme.f}.mp3`; RAW[u] = fetch(u).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null); }
   const M = window.META, S = { bgm: .7, se: .8 }; let ac = null, gB = null, gS = null, gD = null, seBuf = null, cur = null, want = null, tok = 0; const cache = new Map(), last = {};
   function init() {
     if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
@@ -8,7 +10,7 @@
     gB = ac.createGain(); gD = ac.createGain(); gS = ac.createGain(); gB.connect(gD); gD.connect(cp); gS.connect(cp); vol(S.bgm, S.se); ac.resume().catch(() => {});
     get('assets/se.wav').then(b => { seBuf = b; }).catch(() => {}); if (want) { const w = want; want = null; bgm(w); }
   }
-  const get = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new Promise((o, x) => { const p = ac.decodeAudioData(b, o, x); if (p && p.catch) p.catch(() => {}); }));
+  const load = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), get = u => (RAW[u] || Promise.resolve(null)).then(b => { delete RAW[u]; return b || load(u); }).then(b => new Promise((o, x) => { const p = ac.decodeAudioData(b, o, x); if (p && p.catch) p.catch(() => {}); }));
   function vol(b, s) { S.bgm = b; S.se = s; if (ac) { gB.gain.value = b * b * .62; gS.gain.value = s * s * .9; } }
   function stop(f = .5) { if (cur) { const c = cur; cur = null; const t = ac.currentTime; c.g.gain.cancelScheduledValues(t); c.g.gain.setValueAtTime(c.g.gain.value, t); c.g.gain.linearRampToValueAtTime(0, t + f); c.s.stop(t + f + .05); } }
   function bgm(k, f = .5) {
