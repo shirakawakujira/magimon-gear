@@ -123,5 +123,17 @@
     }
     return any ? { w, h, d: out } : null;
   }
-  root.PAINT = { plan, chunk, TH, hex };
+  // 草や木の置き場所。壁や天井に重ならず、がけからはみ出さず、看板や仕掛けもかくさない所だけに置く
+  function deco(st) {
+    let r = 7; for (const c of st.id || 'x') r = (r * 31 + c.charCodeAt(0)) % 99991; const R = () => (r = (r * 1103 + 12345) % 1000003) / 1000003, out = [], B = root.STAGE_BOX, L = B.boxes(st).concat(st.hints.filter(h => h.sign).map(h => [h.sign[0] - 10, h.sign[1] - 24, h.sign[0] + 10, h.sign[1]]));
+    const g = st.g, W = st.w, H = st.h, S1 = (x, y) => x < 0 || y < 0 || x >= W || y >= H || g[y * W + x] === 83, O1 = (x, y) => y < 0 || (x >= 0 && x < W && y < H && g[y * W + x] === 46), open = (x, y, n) => { for (let j = 1; j <= n; j++) if (!O1(x, y - j)) return false; return true; }, ok = (x, y) => S1(x, y) && open(x, y, 2), last = {};
+    for (let x = 2; x < W - 3; x++) for (let y = 3; y < H; y++) {
+      if (!ok(x, y) || (st.fluids || []).some(f => x * 16 >= f.x0 - 16 && x * 16 < f.x1 && y * 16 > f.y0 - 32 && y * 16 <= f.y1)) continue;
+      if (x - (last.b ?? -9) > 6 && R() < .2 && [0, 1, 2, 3].every(i => S1(x + i, y)) && [-1, 0, 1, 2, 3, 4].every(i => open(x + i, y, 6)) && !B.hits(L, [x * 16 - 6, y * 16 - 90, x * 16 + 70, y * 16])) { out.push({ big: 1, x: x * 16 + 32, y: y * 16 + 2, f: Math.floor(R() * 4), flip: R() < .5 }); last.b = x; continue; }
+      if (R() >= .24) continue; const a = ok(x - 1, y), b = ok(x + 1, y), f = Math.floor(R() * 8), flip = R() < .5, X = x * 16 + 8 + (a && b ? Math.floor(R() * 6) - 3 : b ? 4 : -4);
+      if ((!a && !b) || X - (last[y] ?? -99) < 13 || B.hits(L, [X - 12, y * 16 - 30, X + 12, y * 16])) continue; out.push({ x: X, y: y * 16 + 1, f, flip }); last[y] = X;
+    }
+    return out;
+  }
+  root.PAINT = { plan, chunk, deco, TH, hex };
 })(typeof window !== 'undefined' ? window : globalThis);

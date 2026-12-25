@@ -47,8 +47,18 @@
   })();
 
   // ---- ヒント ----
-  const HK = { key: { mv: '←→ か A・D', j: 'Z か スペース', c: 'X か J', down: '↓＋X', upc: '↑＋X', up: '↑', sw: 'Q・E' }, wasd: { mv: 'A・D', j: 'スペース', c: 'J', down: 'S＋J', upc: 'W＋J', up: 'W', sw: 'Q・E' }, pad: { mv: 'スティック', j: '下ボタン', c: '左ボタン', down: '↓＋左ボタン', upc: '↑＋左ボタン', up: '↑', sw: 'L・R' }, touch: { mv: '左のスティック', j: 'ジャンプボタン', c: '陣ボタン', down: '陣ボタン↓', upc: '陣ボタン↑', up: 'スティック↑', sw: '左上のアイコン' } };
-  function hintNow() { if (!w || state !== 'play' || cut || w.done || w.over) { UI.hint(''); return; } const x = w.P.x / 16, y = w.P.y / 16; let b = null; for (const h of w.st.hints) if (x > h.x - 3 && x < h.x + h.w && Math.abs(y - h.y) < 8) b = h; UI.hint(b ? b.t.replace(/\{(\w+)\}/g, (_, k) => `[${HK[device][k]}]`) : ''); }
+  const HK = { key: { mv: '←→ か A・D', j: 'Z か スペース', c: 'X か J', down: '↓＋X', upc: '↑＋X', up: '↑', sw: 'Q・E', far: '←→＋X', drop: '↓＋Z' }, wasd: { mv: 'A・D', j: 'スペース', c: 'J', down: 'S＋J', upc: 'W＋J', up: 'W', sw: 'Q・E', far: 'A・D＋J', drop: 'S＋スペース' }, pad: { mv: 'スティック', j: '下ボタン', c: '左ボタン', down: '↓＋左ボタン', upc: '↑＋左ボタン', up: '↑', sw: 'L・R', far: '←→＋左ボタン', drop: '↓＋下ボタン' }, touch: { mv: '左のスティック', j: 'ジャンプボタン', c: '陣ボタン', down: '陣ボタン↓', upc: '陣ボタン↑', up: 'スティック↑', sw: '左上のアイコン', far: '陣ボタン←→', drop: 'スティック↓＋ジャンプボタン' } };
+  // はじめて起きたことを、その場で1度だけ説明する。看板の文より先に出す
+  let tip = null, tipQ = []; const tell = (k, t = D.TIP[k]) => { if (!SAVE.S.talk['tip_' + k] && !tipQ.some(q => q[0] === k)) tipQ.push([k, t]); };
+  function tipOn(e) {
+    const J = SAVE.S.join; switch (e.type) {
+      case 'launch': tell('blast'); break; case 'limit': tell('limit', D.TIP.limit.replace('#', w.ringMax)); break; case 'hard': tell(e.c === 84 ? 'thorn' : 'crack', e.c === 84 ? D.TIP.thorn : J.guta ? D.TIP.crack2 : D.TIP.crack); break;
+      case 'guard': if (e.k === 'tcho') tell('guard'); break; case 'revive': tell('revive'); break; case 'gulp': if (e.k) tell('gulp'); break; case 'drop': tell('drop'); break; case 'bubble': tell('bubble'); break;
+      case 'check': tell('check'); break; case 'shard': tell('shard'); break; case 'hurt': if (e.kind === 'hunt') tell('hunt'); break;
+    }
+  }
+  function hintNow() { if (!w || state !== 'play' || cut || w.done || w.over || device === 'touch' && !$('card').hidden) { UI.hint(''); return; }   // スマホは、ステージ名と同じ高さに出るので待つ
+    if (tip && tip.left <= 0) tip = null; while (!tip && tipQ.length) { const [k, t] = tipQ.shift(); SAVE.S.talk['tip_' + k] = 1; tip = { t, left: 3 + t.length * .08 }; } if (tip) { UI.hint(tip.t); return; } const x = w.P.x / 16, y = w.P.y / 16; let b = null; for (const h of w.st.hints) if (x > h.x - 3 && x < h.x + h.w && Math.abs(y - h.y) < 8) b = h; UI.hint(b ? (device === 'touch' && b.tt || b.t).replace(/\{(\w+)\}/g, (_, k) => `[${HK[device][k]}]`) : ''); }
 
   // ---- 1コマ ----
   function frame(dt) {
@@ -60,7 +70,7 @@
     }
     const P = w.P, aim = state === 'play' && device !== 'touch' && (keys.u || pad.u ? 'u' : keys.d || pad.d ? 'd' : null);
     try { VIEW.draw(paused ? 0 : Math.min(dt, .05), { aim }); } catch (e) { if (!GAME.err) { GAME.err = e; console.error('描画エラー', e); } }
-    UI.hud(w); hintNow(); if (P.y > w.H * 16 + 900) P.y = w.H * 16 + 60;
+    if (tip && !paused && !cut && !(device === 'touch' && !$('card').hidden)) tip.left -= dt; UI.hud(w); hintNow(); if (P.y > w.H * 16 + 900) P.y = w.H * 16 + 60;
   }
 
   // ---- できごと ----
@@ -69,7 +79,7 @@
   function on(e) {
     const S = SAVE.S;
     if (e.type === 'join') { pend = e; VIEW.pend = e.k; return; }
-    VIEW.on(e);
+    VIEW.on(e); tipOn(e);
     switch (e.type) {
       case 'trig': trig(e); break;
       case 'shard': { const i = w.st.shards.findIndex(s => Math.abs(s[0] * 16 + 8 - e.x) < 1 && Math.abs(s[1] * 16 - e.y) < 1), m = S.shard[id] || 0; if (i >= 0 && !(m & (1 << i))) { S.shard[id] = m | (1 << i); SAVE.save(); } break; }
@@ -113,9 +123,9 @@
   // ---- ステージの開始と終わり ----
   const partyOpt = P => ({ party: P, know: UI.joined(), tier: Object.fromEntries(D.ORDER.map(f => [f, SAVE.tierOf(f)])) });
   async function enter(k) {
-    id = k; state = 'load'; await UI.iris(false); UI.load(true, D.LOAD[Math.floor(Math.random() * D.LOAD.length)]); SND.bgm(null, .4); await wait(30); const st = ST[k].build(), S = SAVE.S, p = SAVE.perks(); S.last = k; UI.preload(['face', 'face_m', 'navi', ...D.ORDER, ...D.ORDER.map(SAVE.formOf), ...(st.rush || [st.boss]).map(b => 'b_' + b)]); await VIEW.load(st);
+    id = k; state = 'load'; await UI.iris(false); UI.load(true, [].concat(D.LOAD[Math.floor(Math.random() * D.LOAD.length)]).at(device === 'touch' ? -1 : 0)); SND.bgm(null, .4); await wait(30); const st = ST[k].build(), S = SAVE.S, p = SAVE.perks(); S.last = k; UI.preload(['face', 'face_m', 'navi', ...D.ORDER, ...D.ORDER.map(SAVE.formOf), ...(st.rush || [st.boss]).map(b => 'b_' + b)]); await VIEW.load(st);
     const seenJoin = Object.keys(S.join); w = C.createWorld(st, { ...partyOpt(UI.party(k)), diff: S.diff, maxHp: (S.diff < 1 ? 8 : 5) + p.hp, bond: 0, bondRate: p.bond, ringMax: p.ring, gapMul: p.gap, seenJoin, seed: 1 + Math.floor(Math.random() * 1e6), ...(GAME.hook ? GAME.hook(k) : null) }); if (S.chest[k]) { w.chest = 1; } if (S.talk.hound && k === '5-2' && S.join.kado) w.trig.hound = 1;
-    VIEW.pend = null; pend = null; VIEW.build(w); VIEW.pose(null); VIEW.got = S.shard[k] || 0; VIEW.skin = k === '0-1' && !S.join.hino ? 'me' : 'mage'; UI.magic = 0; UI.reset(); UI.hud(w, true); $('hud').hidden = false; document.body.classList.add('play'); deaths = 0; acc = 0; slow = 0; VIEW.stop = 0; paused = false; cut = 0; release(); await wait(60);
+    VIEW.pend = null; pend = null; VIEW.build(w); VIEW.pose(null); VIEW.got = S.shard[k] || 0; VIEW.skin = k === '0-1' && !S.join.hino ? 'me' : 'mage'; UI.magic = 0; UI.reset(); tip = null; tipQ = []; UI.hud(w, true); $('hud').hidden = false; document.body.classList.add('play'); deaths = 0; acc = 0; slow = 0; VIEW.stop = 0; paused = false; cut = 0; release(); await wait(60);
     UI.load(false); state = 'play'; GAME.w = w; cut++; SND.bgm(BGM[st.bgm]); UI.card('st', k === '0-1' ? 'マギモンネットワーク' : D.AREA[st.area].n + '　' + k, st.name); await UI.iris(true); cut--; const s = 'pre_' + k; if (D.SCENE[s] && !S.talk[s]) { S.talk[s] = 1; await wait(900); if (state === 'play') await story(s); }
     return new Promise(r => { leave = r; });
   }

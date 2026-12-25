@@ -70,15 +70,8 @@
     par.push(sc.add.image(0, 0, 'sky_' + th).setOrigin(0).setScrollFactor(0).setDepth(0)); for (const [k, f, d] of [['far', .12, 1], ['mid', .3, 2], ['near', .55, 3]]) { const o = sc.add.tileSprite(0, 0, W, 320, k + '_' + th).setOrigin(0).setScrollFactor(0).setDepth(d); o.f = f; par.push(o); }
     for (let cy = 0; cy * 256 < p.ph; cy++) for (let cx = 0; cx * 256 < p.pw; cx++) { const q = PAINT.chunk(p, cx, cy); if (!q) continue; const k = `ch${cx}_${cy}`; if (sc.textures.exists(k)) sc.textures.remove(k); const T = sc.textures.createCanvas(k, q.w, q.h), im = new ImageData(new Uint8ClampedArray(q.d.buffer), q.w, q.h); T.context.putImageData(im, 0, 0); T.refresh(); chunks.push({ k, o: sc.add.image(cx * 256, cy * 256, k).setOrigin(0).setDepth(5) }); }
     // 草や石のかざり
-    let r = 7; for (const c of st.id || 'x') r = (r * 31 + c.charCodeAt(0)) % 99991; const R = () => (r = (r * 1103 + 12345) % 1000003) / 1000003, busy = new Set(), mark = (x, n = 1) => { for (let i = -n; i <= n; i++) busy.add(Math.floor(x) + i); };
-    st.hints.forEach(h => mark(h.x + 1)); st.cps.forEach(c => mark(c[0])); (st.deco || []).forEach(d => mark(d.x, 2)); st.dev.forEach(d => mark(d.x / 16, 1)); if (st.goal) mark(st.goal[0], 3); if (st.bossGoal) mark(st.bossGoal[0], 3);
-    const g = st.g, wd = st.w, ht = st.h, S1 = (x, y) => x < 0 || y < 0 || x >= wd || y >= ht || g[y * wd + x] === 83, O1 = (x, y) => y < 0 || (x >= 0 && x < wd && y < ht && g[y * wd + x] === 46); let last = -9;
-    for (let x = 2; x < wd - 3; x++) for (let y = 3; y < ht; y++) {
-      if (!S1(x, y) || !O1(x, y - 1) || busy.has(x)) continue; if ((st.fluids || []).some(f => x * 16 >= f.x0 - 16 && x * 16 < f.x1 && y * 16 > f.y0 - 32 && y * 16 <= f.y1)) continue;
-      if (x - last > 6 && R() < .2 && [0, 1, 2, 3].every(i => S1(x + i, y) && [1, 2, 3, 4, 5].every(j => O1(x + i, y - j))) && !busy.has(x + 3)) { stat.push(sc.add.image(x * 16 + 32, y * 16 + 2, 'decob_' + th, Math.floor(R() * 4)).setOrigin(.5, 1).setDepth(5.5).setFlipX(R() < .5).setTint(0xb8b8c8)); last = x; x += 0; }
-      else if (R() < .24 && O1(x, y - 2)) stat.push(sc.add.image(x * 16 + 8 + Math.floor(R() * 6) - 3, y * 16 + 1, 'deco_' + th, Math.floor(R() * 8)).setOrigin(.5, 1).setDepth(6).setFlipX(R() < .5));
-    }
-    st.hints.forEach(h => { if (h.x > 0) stat.push(sc.add.image(h.x * 16 + 8, h.y * 16 + 1, 'sign').setOrigin(.5, 1).setDepth(6.4)); });
+    for (const d of PAINT.deco(st)) { const o = sc.add.image(d.x, d.y, (d.big ? 'decob_' : 'deco_') + th, d.f).setOrigin(.5, 1).setDepth(d.big ? 5.5 : 6).setFlipX(d.flip); if (d.big) o.setTint(0xb8b8c8); stat.push(o); }
+    st.hints.forEach(h => { if (h.sign) stat.push(sc.add.image(h.sign[0], h.sign[1] + 1, 'sign').setOrigin(.5, 1).setDepth(6.4)); });
     for (let i = 0; i < 46; i++) amb.push({ x: rnd() * W, y: rnd() * H, s: rnd(), t: rnd() * 9, k: rnd() });
     reset();
   }
@@ -184,7 +177,7 @@
     tx = clamp(tx, 8, Math.max(8, LW - W - 8)); ty = clamp(ty, 0, Math.max(0, LH - H - 4)); const kx = snap ? 1 : 1 - Math.exp(-dt * (hold ? 4 : 8)), ky = snap ? 1 : 1 - Math.exp(-dt * (hold ? 4 : Math.abs(ty - camY) > 70 ? 8 : 5)); snap = false; camX += (tx - camX) * kx; camY += (ty - camY) * ky; shake = Math.max(0, shake - dt * 20);
     const q = SAVE.opt.shake ? Math.min(shake, 8) : 0, sx = Math.round(camX + (rnd() - .5) * q * 2), sy = Math.round(camY + (rnd() - .5) * q * 2); cam.setScroll(sx, sy); V.cam = [sx, sy];
     const vis = (x, y, m = 40) => x > sx - m && x < sx + W + m && y > sy - m && y < sy + H + m;
-    par.forEach((l, i) => { if (!i) { l.y = -Math.round((320 - H) * .5 * (1 - clamp(sy / Math.max(1, LH - H), 0, 1)) * .6); return; } l.tilePositionX = Math.round(sx * l.f + (th === 'void' || th === 'star' ? t * 2 * i : 0)); const v = clamp(sy / Math.max(1, LH - H), 0, 1); l.y = Math.round((H - 320) * (.35 + .65 * v) + (1 - v) * 14 * i); });
+    par.forEach((l, i) => { if (!i) { l.y = -Math.round((320 - H) * .5 * (1 - clamp(sy / Math.max(1, LH - H), 0, 1)) * .6); return; } l.tilePositionX = Math.round(sx * l.f + (th === 'void' || th === 'star' ? t * 2 * i : 0)); const v = clamp(sy / Math.max(1, LH - H), 0, 1); l.y = Math.min(0, Math.round((H - 320) * (.35 + .65 * v) + (1 - v) * 14 * i)); });   // 上に すきまを作らない
     chunks.forEach(c => { c.o.visible = c.o.x < sx + W + 8 && c.o.x + 264 > sx && c.o.y < sy + H + 8 && c.o.y + 264 > sy; }); stat.forEach(s => { s.visible = vis(s.x, s.y, 100); });
     tiles(sx, sy, dt); devices(f8, vis, dt); if (w.goal) goal(w.goal, f8); (st.deco || []).forEach(d => npc(d, f8));
     // 風のすじ
@@ -266,12 +259,17 @@
   function shot(s) { const c = COL[s.kind], g = G.mid, x = Math.round(s.x), y = Math.round(s.y), wd = Math.abs(Math.cos(s.t * 26)) * 7 + 1; g.fillStyle(c[1]).fillEllipse(x, y, wd * 2 + 3, 15); g.fillStyle(c[3]).fillEllipse(x, y, wd * 2 - 1, 11); g.fillStyle(c[2]).fillEllipse(x, y, wd, 5); glow(x, y, 26, c[1], .55); light(x, y, 60); if (rnd() < .8) ps.push({ x: s.x, y: s.y, vx: 0, vy: 0, g: 0, l: .28, t: 0, c: c[1 + Math.floor(rnd() * 2)], s: 2 }); }
 
   // ---- 陣とマギモン ----
+  // 床や天井の陣で、マギモンが立つ側。壁に埋まる側や、足もとに地面のない側はさける。どちらもだめなら陣の上
+  function place(r, sh, off, s) {
+    const hw = Math.min(22, sh[0] / 2 - 4), hh = Math.min(40, sh[1] * .7), y = r.ny < 0 ? r.y : r.y + sh[1] + 2, room = q => !C.tilesHit(w, r.x + q * off - hw, y - hh, r.x + q * off + hw, y - 1), foot = q => r.ny > 0 || r.floe || C.solid(w, r.x + q * off, y + 3);
+    return [s, -s].find(q => room(q) && foot(q)) ?? [s, -s].find(room) ?? 0;
+  }
   function ring(r, f8) {
     const k = r.kind, c = COL[k], rot = Math.atan2(r.ny, r.nx) + PI / 2, fire = r.fire >= 0, a = Math.min(1, r.t / .12), fade = fire ? clamp((r.life - r.fire) / .18, 0, 1) : 1, x = r.x, y = r.y; if (fire && fade <= 0) return;
     im('ring', 'ring_' + k, f8, x, y, { r: rot, sx: a * Math.max(.2, fade) }); glow(x + r.nx * 10, y + r.ny * 10, 40, c[1], .35 * fade); light(x + r.nx * 14, y + r.ny * 14, 86);
     if (!fire) { if (r.t > .3) { if (rnd() < .4) burst(x, y, 1, c, 40, { g: 0, r: 30, a: Math.atan2(r.ny, r.nx), w: .6 }); glow(x, y, 30 + Math.sin(t * 20) * 6, c[2], .5); } return; }
-    const form = SAVE.formOf(k), sh = M.sheet[form === 'tekeko' || form === 'hime' ? form + '_s' : form], q = Math.min(1, r.fire / .14), pop = q < 1 ? q * 1.25 : 1 + .05 * Math.sin(r.fire * 12), big = sh[0] > 40, seat = k === 'guta' || (k === 'kuro' && r.ny < 0 && !big), side = r.ny && !seat && !(k === 'teke' && r.ny < 0) && !(k === 'mina' && r.ny < 0) ? (w.P.x < x ? 1 : -1) : 0;
-    let mx = r.nx ? x + r.nx * (k === 'guta' ? 20 : big ? 22 : 15) : x + side * (big ? 32 : 24), my = r.ny < 0 ? y + 1 : r.ny > 0 ? y + sh[1] + 2 : y + (big ? 24 : 16), fr = r.fire < .5 ? (k === 'hino' || k === 'fuka' || k === 'teke' ? 4 : 3) : Math.floor(r.fire * 3) % 4 === 3 ? 3 : Math.floor(r.fire * 3) % 2, fx = r.nx ? r.nx < 0 : side > 0; if (k === 'kado') fx = !fx;
+    const form = SAVE.formOf(k), sh = M.sheet[form === 'tekeko' || form === 'hime' ? form + '_s' : form], q = Math.min(1, r.fire / .14), pop = q < 1 ? q * 1.25 : 1 + .05 * Math.sin(r.fire * 12), big = sh[0] > 40, seat = k === 'guta' || (k === 'kuro' && r.ny < 0 && !big), side = r.ny && !seat && !(k === 'teke' && r.ny < 0) && !(k === 'mina' && r.ny < 0) ? place(r, sh, big ? 32 : 24, w.P.x < x ? 1 : -1) : 0;
+    let mx = r.nx ? x + r.nx * Math.max(k === 'guta' ? 20 : big ? 22 : 15, sh[0] / 2 - 3) : x + side * (big ? 32 : 24), my = r.ny < 0 ? y + 1 : r.ny > 0 ? y + sh[1] + 2 : y + (big ? 24 : 16), fr = r.fire < .5 ? (k === 'hino' || k === 'fuka' || k === 'teke' ? 4 : 3) : Math.floor(r.fire * 3) % 4 === 3 ? 3 : Math.floor(r.fire * 3) % 2, fx = r.nx ? r.nx < 0 : side > 0; if (k === 'kado') fx = !fx;
     const mo = { sx: Math.max(.1, (2 - pop) * Math.min(q * 1.6, 1) * fade), sy: Math.max(.1, pop * fade), fx }; if (r.nx || r.ny > 0) my += Math.round(Math.sin(r.fire * 6) * 2);
     let show = true, layer = 'mon';
     switch (k) {
@@ -286,9 +284,10 @@
       case 'aya': { const e = [x + r.nx * 3, y + r.ny * 3]; G.mid.fillStyle(0xffffff).fillCircle(e[0], e[1], 3); G.mid.fillStyle(0xff6ab0).fillCircle(e[0], e[1], 2); if (r.ny > 0) { my = y + 36 + Math.sin(t * 2) * 5; G.mid.fillStyle(0xffffff, .8).fillRect(Math.round(mx), y, 1, my - y - 32); } break; }
       case 'guta': { const z = r.ny < 0 || r.hit; if (r.ny > 0) { mx = x; my = r.hit ? r.gy + 1 : (r.gy || y + 30); fr = r.hit ? 2 : 4; layer = 'front'; if (r.hit && r.fire < .5) mo.sy = .75 + r.fire * .5, mo.sx = 1.3 - r.fire * .6; } else if (r.ny < 0) { mx = x; fr = 2; mo.sy *= 1 + Math.sin(t * 2) * .04; if (rnd() < .025) act.z = { x: x + 14, y: y - 34, t }; } else { fr = 4; my = y + 18; const p = w.P; G.mid.lineStyle(5, 0x8a2040).lineBetween(x + r.nx * 24, y + 4, p.x, p.y - 14); G.mid.lineStyle(3, 0xff7a9a).lineBetween(x + r.nx * 24, y + 4, p.x, p.y - 14); } if (z) zzz(x + 16, my - 32, r.fire); break; }
       case 'mina': if (r.nx) { for (let i = 0; i < 3; i++) { const b = C.bub(r, i); if (b) { const pt = r.fire - i * .7; im('front', 'bub', Math.floor(t * 4 + i) % 2, b[0], b[1], { s: Math.min(1, pt * 4) * (pt > 4 ? .8 : 1) }); } } } else { glow(x, y + r.ny * 20, 60, 0x3ad0b8, .4 * fade); if (rnd() < .7) burst(x, y + r.ny * 8, 1, c, 60, { r: 50, g: r.ny * 60 }); if (r.ny < 0) { mx = x; } } break;
-      case 'itu': if (r.floe) { im('front', 'floe', 0, x, y - 1, { oy: 0, sx: fade }); mx = x + 22; } else if (r.ny < 0) { im('front', 'ice', 0, x, y + 1, { oy: 1, sx: 1, sy: Math.max(.05, r.len / 46) * fade }); glow(x, y - 24, 40, 0x8ab8ff, .25); } else if (r.nx) { for (let i = 0; i < 4; i++) { const u = rnd(); if (r.fire < 1) ps.push({ x: x + r.nx * u * r.len, y: y + (rnd() - .5) * (8 + u * 36), vx: r.nx * 160, vy: (rnd() - .5) * 30, g: 0, l: .3, t: 0, c: c[1 + Math.floor(rnd() * 3)], s: rnd() < .3 ? 3 : 2 }); } glow(x + r.nx * r.len / 2, y, 70, 0x8ab8ff, .3 * fade); } else if (r.fire < .9) { for (const o of [0, -11, 11]) im('front', 'icicle', 0, x + o, y + Math.max(0, r.len - Math.abs(o)), { oy: 1, s: o ? .8 : 1.1 }); if (r.len >= r.max && r.fire < .7) burst(x, y + r.max, 2, c, 120, { a: UP, w: 2.4, r: 24 }); } break;
+      case 'itu': if (r.floe) { im('front', 'floe', 0, x, y - 1, { oy: 0, sx: fade }); mx = x + side * 22; } else if (r.ny < 0) { im('front', 'ice', 0, x, y + 1, { oy: 1, sx: 1, sy: Math.max(.05, r.len / 46) * fade }); glow(x, y - 24, 40, 0x8ab8ff, .25); } else if (r.nx) { for (let i = 0; i < 4; i++) { const u = rnd(); if (r.fire < 1) ps.push({ x: x + r.nx * u * r.len, y: y + (rnd() - .5) * (8 + u * 36), vx: r.nx * 160, vy: (rnd() - .5) * 30, g: 0, l: .3, t: 0, c: c[1 + Math.floor(rnd() * 3)], s: rnd() < .3 ? 3 : 2 }); } glow(x + r.nx * r.len / 2, y, 70, 0x8ab8ff, .3 * fade); } else if (r.fire < .9) { for (const o of [0, -11, 11]) im('front', 'icicle', 0, x + o, y + Math.max(0, r.len - Math.abs(o)), { oy: 1, s: o ? .8 : 1.1 }); if (r.len >= r.max && r.fire < .7) burst(x, y + r.max, 2, c, 120, { a: UP, w: 2.4, r: 24 }); } break;
       case 'kado': sprite0(x + r.nx * 12, y + r.ny * 12, r.fire); break;
     }
+    if (r.nx && k !== 'kuro' && C.solid(w, mx, my - 2)) my = Math.floor((my - 2) / 16) * 16 + 1;   // 低い所の陣では、床の上に立たせる
     if (show) mon(layer, form, fr, mx, my, mo);
   }
   const zzz = (x, y, a) => { const u = (a * .5) % 1, X = Math.round(x + u * 8), Y = Math.round(y - u * 16); G.ui.fillStyle(0xffffff, 1 - u); G.ui.fillRect(X, Y, 5, 1).fillRect(X + 3, Y + 1, 1, 1).fillRect(X + 2, Y + 2, 1, 1).fillRect(X + 1, Y + 3, 1, 1).fillRect(X, Y + 4, 5, 1); };
