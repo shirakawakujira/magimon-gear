@@ -1,7 +1,8 @@
-// ボス6体の動き。攻撃はすべて予告を見せてから出す
+// ボス7体の動き。攻撃はすべて予告を見せてから出す
 (function (root) {
   const { emit, shoot, near, clamp, rand, mkFoe } = root.CORE, PI = Math.PI;
   const INFO = {
+    kaka: { hp: 66, w: 56, h: 88, name: 'オオカカシ', title: '力だめしの かかし大将' },
     haha: { hp: 150, w: 96, h: 92, name: 'モリノオオハハ', title: '霧の森をつつむ 黒い母' },
     tick: { hp: 165, w: 92, h: 96, name: 'ハグルマン', title: '火の山の時をきざむもの' },
     cthu: { hp: 185, w: 104, h: 104, name: 'シズミガミ', title: '沈んだ都に眠る 大いなる影' },
@@ -18,7 +19,7 @@
   }
   function parts(w, B) {
     const x = B.x, y = B.y, d = B.dir;
-    B.parts = B.k === 'haha' ? [[x - 40, y - 66, x + 40, y, 1], [x + d * 20 - 20, y - 88, x + d * 20 + 20, y - 58, 1.6]]
+    B.parts = B.k === 'kaka' ? [[x - 22, y - 92, x + 22, y - 48, 1.2], [x - 24, y - 50, x + 24, y, 1]] : B.k === 'haha' ? [[x - 40, y - 66, x + 40, y, 1], [x + d * 20 - 20, y - 88, x + d * 20 + 20, y - 58, 1.6]]
       : B.k === 'tick' ? [[x - 30, y - 92, x + 30, y - 36, 1.3], [x - 36, y - 40, x + 36, y, 1]]
       : B.k === 'cthu' ? [[x - 34, y - 100, x + 34, y - 44, 1.2], [x - 40, y - 50, x + 40, y, 1]]
       : B.k === 'hast' ? [[x - 24, y - 104, x + 24, y - 20, 1]]
@@ -34,13 +35,38 @@
     const B = w.boss, P = w.P, A = B.A, gy = A[3], cx = (A[0] + A[2]) / 2; B.t += dt; if (B.fl > 0) B.fl -= dt;
     if (B.dead) { B.dead += dt; w.gust = 0; if (B.k !== 'tob' && B.y < gy) B.y = Math.min(gy, B.y + 40 * dt); if (B.dead > 1.9 && !w.st.rush) B.x = near(B.x, B.x < cx ? cx - 120 : cx + 120, 80 * dt); B.fk = B.dr = null; return; }   // 倒したあとは正気にもどり、まんなかをあける
     if (w.over > 0) return; B.at += dt; const hard = w.diff > 1 ? .8 : w.diff < 1 ? 1.25 : 1, fast = (B.ph > 1 ? .72 : 1) * hard;
+    if (B.s === 'stun') { stunned(w, B, dt, gy); parts(w, B); return; } if (react(w, B, A, gy)) { parts(w, B); return; }
     if (B.s === 'intro') { if (B.at > 1.1) rest(B, .5); parts(w, B); return; }
     if (B.ph === 1 && B.hp < B.mh * .5) { B.ph = 2; B.soft = B.guard = B.gh = 0; B.fk = B.dr = null; emit(w, 'bphase', { k: B.k, x: B.x, y: B.y - 50 }); w.bul = []; if (B.k === 'kao') { B.s = 'change'; B.at = 0; B.inv = 2; } else rest(B, 1.2); }
     if (B.inv > 0) B.inv -= dt;
-    ({ haha, tick, cthu, hast, tob, kao })[B.k](w, B, P, A, gy, cx, dt, fast); parts(w, B);
+    ({ kaka, haha, tick, cthu, hast, tob, kao })[B.k](w, B, P, A, gy, cx, dt, fast); parts(w, B);
+  }
+  // 道中で覚えた技がきくすき。決まった場面で当てると、しばらく動けなくなる
+  function stun(w, B, t, why) { B.s = 'stun'; B.at = 0; B.st = t; B.soft = 1; B.cd = B.t + 9; B.guard = B.gh = 0; B.fk = B.dr = null; B.vx = B.vy = 0; w.gust = 0; emit(w, 'bbreak', { x: B.x, y: B.y - 50 }); emit(w, 'bstun', { k: B.k, why, x: B.x, y: B.y - 50 }); return true; }
+  function stunned(w, B, dt, gy) { if (B.k !== 'tob' && B.k !== 'cthu') { B.vy = Math.min(420, B.vy + 1100 * dt); if (B.y < gy) { B.y = Math.min(gy, B.y + B.vy * dt); if (B.y >= gy) emit(w, 'bslam', { x: B.x, y: gy }); } } else if (B.k === 'cthu') B.y = near(B.y, gy, 200 * dt); if (B.at > B.st) { B.soft = 0; rest(B, .6); } }
+  const lake = (w, B) => w.fl.find(f => f.k === 'w' && f.x0 < B.A[0] + 8 && f.x1 > B.A[2] - 8);   // ボスの部屋の水
+  const on = (r, k) => r.kind === k && r.fire >= 0 && !r.gone, touch = (B, x0, y0, x1, y1) => B.parts.some(p => x0 < p[2] && x1 > p[0] && y0 < p[3] && y1 > p[1]);
+  function react(w, B, A, gy) {
+    if (B.inv > 0 || B.s === 'intro' || B.s === 'change' || B.soft || B.t < (B.cd || 0)) return false; const R = w.rings;
+    if (B.k === 'haha' && B.s === 'jump' && B.n === 1) { for (const t of w.thr) for (let i = 0; i <= 12; i++) { const x = t.a[0] + (t.b[0] - t.a[0]) * i / 12, y = t.a[1] + (t.b[1] - t.a[1]) * i / 12; if (touch(B, x - 4, y - 4, x + 4, y + 4)) { t.t = t.life; return stun(w, B, 2.8, 'aya'); } } }   // とんだところを、糸でからめる
+    if (B.k === 'tick' && B.y < gy - 20 && B.s !== 'drop') for (const r of R) if (on(r, 'guta') && r.ny > 0 && !r.hit && r.gy && touch(B, r.x - 20, r.gy - 30, r.x + 20, r.gy)) return stun(w, B, 2.6, 'guta');   // 天井から落ちて、たたき落とす
+    if (B.k === 'cthu') { const f = lake(w, B); if (f) { if (B.s === 'tide' || !B.wet) B.wet = f.to === f.hi && f.lv < f.lo - 40; else if (f.to === f.lo) { B.wet = false; if (B.s !== 'dive') return stun(w, B, 2.8, 'mina'); } } }   // 高い水をぬかれると、うちあげられる
+    if (B.k === 'hast') for (const r of R) { if (on(r, 'kaze') && r.ny > 0 && r.fire < 1.2 && B.s !== 'swoop' && Math.abs(r.x - B.x) < 34) return stun(w, B, 2.2, 'kaze'); if (on(r, 'itu') && r.ny < 0 && !r.floe && r.len > 20 && B.s === 'swoop' && B.n === 1 && touch(B, r.x - 14, r.y - r.len, r.x + 14, r.y)) { r.fire = r.life; return stun(w, B, 2.8, 'itu'); } }   // 天井の風でおさえる、氷の柱にぶつける
+    if (B.k === 'tob') { if (B.dr && w.P.dash) for (const d of B.dr) if (Math.hypot(w.P.x - d[0], w.P.y - 14 - d[1]) < 34) return stun(w, B, 2.6, 'kado');   // 開いた門へ、角とびで飛びこむ
+      for (const h of w.haz) if (h.k === 'beam' && h.t >= h.tel && !h.rf) for (const r of R) if (on(r, 'tate') && (h.dy ? Math.abs(h.x - r.x) < 26 : Math.abs(h.y - r.y + (r.ny < 0 ? r.len / 2 : 0)) < 30)) { h.rf = 1; h.t = 99; B.cd = B.t + 1; emit(w, 'reflect', { x: r.x, y: r.y - 10 }); root.CORE.hitBoss(w, 6, 'tate', B.x, B.y - 28); break; } }   // 光を盾ではね返す
+    if (B.k === 'kao' && B.s === 'blink' && B.n > 0) for (const r of R) if (on(r, 'teke') && r.ny < 0 && Math.abs(r.x - B.x) < 40) return stun(w, B, 2.6, 'teke');   // あらわれた先の、ねばねばを踏む
+    return false;
   }
   const face = (B, P) => { B.dir = P.x < B.x ? -1 : 1; };
 
+  function kaka(w, B, P, A, gy, cx, dt, fast) {   // とびはね、回転体当たり、たねまき。3つの技のおさらい
+    const L = A[0] + 44, R = A[2] - 44;
+    if (B.s === 'rest') { face(B, P); if (B.at > B.rt * fast) pick(w, B, ['hop', 'spin', 'seeds']); }
+    else if (B.s === 'hop') { if (B.n % 2 === 0 && B.n < (B.ph > 1 ? 4 : 2) && B.at > .6 * fast) { B.n++; B.vy = -360; B.vx = (clamp(P.x, L, R) - B.x) / .8; } if (B.n % 2 === 1) { B.vy += 900 * dt; B.x = clamp(B.x + B.vx * dt, L, R); B.y += B.vy * dt; if (B.y >= gy && B.vy > 0) { B.y = gy; B.n++; B.at = 0; emit(w, 'bslam', { x: B.x, y: gy }); wave(w, B.x - 24, gy, -1, 125); wave(w, B.x + 24, gy, 1, 125); } } if (B.n >= (B.ph > 1 ? 4 : 2) && B.at > .7) rest(B, 1.2); }
+    else if (B.s === 'spin') { if (B.n === 0) { if (B.at < .1) B.dir = P.x < B.x ? -1 : 1; if (B.at > 1.05 * fast) { B.n = 1; B.at = 0; emit(w, 'dash', { x: B.x, y: B.y - 30 }); } } else { B.x += B.dir * (B.ph > 1 ? 225 : 185) * dt; if (B.x < L || B.x > R) { B.x = clamp(B.x, L, R); emit(w, 'bslam', { x: B.x + B.dir * 30, y: gy }); B.s = 'dizzy'; B.at = 0; B.soft = 1; } } }
+    else if (B.s === 'dizzy') { if (B.at > (B.ph > 1 ? 2.2 : 2.8)) { B.soft = 0; rest(B, .5); } }
+    else if (B.s === 'seeds') { if (every(B, dt, .6, .42 * fast, B.ph > 1 ? 5 : 3)) { const v = .95, dx = P.x + (B.n - 2) * 34 - B.x; w.bul.push({ x: B.x, y: B.y - 84, vx: dx / v, vy: -190, g: 520, r: 6, k: 'spore', t: 0 }); emit(w, 'shoot', { x: B.x, y: B.y - 84 }); } if (B.at > 2.6) rest(B, 1.1); }
+  }
   function haha(w, B, P, A, gy, cx, dt, fast) {   // 根、子どもたち、花粉、とびはね
     if (B.s === 'rest') { face(B, P); if (B.at > B.rt * fast) pick(w, B, B.ph > 1 ? ['root', 'spawn', 'pollen', 'jump', 'lull'] : ['root', 'pollen', 'jump', 'spawn']); }
     else if (B.s === 'root') { if (every(B, dt, .3, .38 * fast, B.ph > 1 ? 6 : 4)) haz(w, { k: 'root', x: clamp(P.x + P.vx * .25, A[0] + 12, A[2] - 12), y: gy, w: 26, h: 74, tel: .7 * fast, act: .5 }); if (B.at > (B.ph > 1 ? 3.4 : 2.7)) rest(B, 1); }
@@ -61,7 +87,7 @@
     else if (B.s === 'drop') { if (B.n === 0) { B.y = near(B.y, gy - 150, 260 * dt); B.x = near(B.x, clamp(P.x, A[0] + 50, A[2] - 50), 210 * dt); if (B.at > 1 * fast) { B.n = 1; B.vy = 60; emit(w, 'btell', { k: 'drop2', x: B.x, y: B.y }); B.at = 0; } } else if (B.n === 1) { if (B.at > .25) { B.vy += 1300 * dt; B.y += B.vy * dt; if (B.y >= gy) { B.y = gy; B.n = 2; B.at = 0; emit(w, 'bslam', { x: B.x, y: gy }); wave(w, B.x - 30, gy, -1, 190); wave(w, B.x + 30, gy, 1, 190); } } } else { B.soft = 1; if (B.at > 2.3) { B.soft = 0; rest(B, .6); } } }
   }
   function cthu(w, B, P, A, gy, cx, dt, fast) {   // 水位、触手、あわ、大波
-    const f = w.fl[0]; if (B.s !== 'dive') B.y = gy + Math.sin(B.t * 1.2) * 4;
+    const f = lake(w, B); if (B.s !== 'dive') B.y = gy + Math.sin(B.t * 1.2) * 4;
     if (B.s === 'rest') { face(B, P); if (B.at > B.rt * fast) pick(w, B, B.ph > 1 ? ['arms', 'bub', 'tide', 'dive', 'surge'] : ['arms', 'bub', 'dive', 'tide']); }
     else if (B.s === 'arms') { if (every(B, dt, .3, .6 * fast, B.ph > 1 ? 6 : 4)) { haz(w, { k: 'pillar', x: clamp(P.x, A[0] + 16, A[2] - 16), y: A[1], w: 34, h: gy - A[1], tel: .8 * fast, act: .4 }); if (B.ph > 1) haz(w, { k: 'pillar', x: A[0] + 30 + rand(w) * (A[2] - A[0] - 60), y: A[1], w: 34, h: gy - A[1], tel: .8 * fast, act: .4 }); } if (B.at > 3.8) rest(B, 1); }
     else if (B.s === 'bub') { if (every(B, dt, .5, .42 * fast, B.ph > 1 ? 7 : 5)) { const a = Math.atan2(P.y - 14 - (B.y - 70), P.x - B.x) + (rand(w) - .5) * .7; shoot(w, B.x + B.dir * 26, B.y - 70, a, 84, { k: 'bub', r: 8, home: 1.6, ghost: 1, life: 5 }); emit(w, 'shoot', { x: B.x, y: B.y - 70, k: 'bub' }); } if (B.at > 3.3) rest(B, .9); }

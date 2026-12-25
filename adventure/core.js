@@ -44,13 +44,13 @@
       st, g: st.g, shared: true, W: st.w, H: st.h, time: 0, playT: 0, rnd: o.seed || 7, nid: 1, party, cur: 0, know: o.know ? o.know.slice() : party.slice(), form: o.form || {}, tier: o.tier || {},
       diff: o.diff ?? 1, maxHp: o.maxHp || 5, hp: 0, bond: o.bond || 0, bondRate: o.bondRate || 1, ringMax: o.ringMax || 2, gapMul: o.gapMul || 1,
       P: null, rings: [], shots: [], bul: [], haz: [], thr: [], tasks: [], ev: [], foes: [], ch: {}, fl: (st.fluids || []).map(f => ({ ...f, to: f.lv })),
-      dev: (st.dev || []).map((d, i) => ({ ...d, i })), shard: st.shards.map(() => 0), chest: 0, cp: 0, done: false, over: 0, kas: null, boss: null, bossOn: false, trig: {}, lock: null,
+      dev: (st.dev || []).map((d, i) => ({ ...d, i, ...(d.k === 'chest' ? { bit: 1 << st.dev.slice(0, i).filter(q => q.k === 'chest').length } : {}) })), shard: st.shards.map(() => 0), chest: 0, cp: 0, done: false, over: 0, kas: null, boss: null, bossOn: false, trig: {}, known: {}, lock: null,
       stats: { cast: 0, fall: 0, shard: 0, hurt: 0, ko: 0, dead: 0, kas: 0 }, bubble: 0, healCd: 0, body: [], plat: [], gust: 0, goal: st.goal || null,
     };
     w.hp = w.maxHp;
     w.P = { x: st.start[0] * S, y: st.start[1] * S, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, jumping: false, launch: 0, castT: 9, castDir: null, plat: 0, climb: 0, stick: 0, pull: null, water: 0, swim: 0, wind: 0, dead: 0, stepT: 0, inv: 0, hurt: 0, drop: 0, sx: st.start[0] * S, sy: st.start[1] * S, safeT: 0, climbMove: 0 };
     spawnFoes(w); solids(w);
-    if (o.seenJoin) for (const k of o.seenJoin) w.trig['join_' + k] = 1;
+    for (const k of o.seenJoin || []) w.known[k] = 1;
     return w;
   }
   function spawnFoes(w) { w.foes = w.st.foes.map((f, i) => mkFoe(w, f.k, f.x * S, f.y * S, { o: i, dir: f.d || -1 })); }
@@ -218,7 +218,7 @@
     }
     return n;
   }
-  function hitBoss(w, dmg, kind, x, y) { const B = w.boss; if (B.inv > 0 || B.guard > 0) { emit(w, 'guard', { x, y }); if (B.guard > 0) B.gh = (B.gh || 0) + 1; return; } B.hp -= dmg; B.fl = .12; bond(w, 2.2); emit(w, 'bhit', { x, y, kind, dmg }); if (B.hp <= 0 && !B.dead) { B.dead = .001; B.hp = 0; w.haz = []; w.bul = []; w.foes.forEach(f => { if (!f.ko) { f.ko = .001; f.vy = -120; } }); emit(w, 'bdead', { x: B.x, y: B.y - 40 }); } }
+  function hitBoss(w, dmg, kind, x, y) { const B = w.boss; if (B.inv > 0 || B.guard > 0) { emit(w, 'guard', { x, y }); if (B.guard > 0) B.gh = (B.gh || 0) + 1; return; } if (B.s === 'stun') dmg *= 1.25; B.hp -= dmg; B.fl = .12; bond(w, 2.2); emit(w, 'bhit', { x, y, kind, dmg }); if (B.hp <= 0 && !B.dead) { B.dead = .001; B.hp = 0; w.haz = []; w.bul = []; w.foes.forEach(f => { if (!f.ko) { f.ko = .001; f.vy = -120; } }); emit(w, 'bdead', { x: B.x, y: B.y - 40 }); } }
   // 同じ番号の仕掛けが全部そろったら、その番号の門が開く
   function chan(w, ch) {
     if (ch == null) return; const same = w.dev.filter(d => d.ch === ch && ['torch', 'wheel', 'bell', 'lens'].includes(d.k)); if (same.some(d => !(d.lit || d.on))) return; if (w.ch['h' + ch]) return;
@@ -346,6 +346,19 @@
   // メニューの「チェックポイントから」
   function retry(w) {
     const c = w.st.cps[w.cp]; w.rings.forEach(r => end(w, r)); w.P.dead = 0; respawn(w, c[0] * S, c[1] * S); w.hp = Math.max(w.hp, Math.min(3, w.maxHp)); for (const f of w.foes) if (f.k === 'hound') { f.s = 0; f.t = 0; f.y = -999; } if (w.boss && w.bossOn && !w.boss.dead) w.foes = w.foes.filter(f => f.o != null); calm(w);
+  }
+  // 途中から再開するための記録。地形が変わっていたら (m がちがったら) 使わない
+  const mapId = st => { if (!st.mid) { let h = 2166136261; for (let i = 0; i < st.g.length; i++) h = Math.imul(h ^ st.g[i], 16777619); for (const d of st.dev) h = Math.imul(h ^ (d.x * 31 + d.y), 16777619); st.mid = (h >>> 0).toString(36); } return st.mid; };
+  function snap(w) {
+    const b = [], d = []; if (!w.shared || w.g !== w.st.g) for (let i = 0; i < w.g.length; i++) if (w.g[i] !== w.st.g[i]) b.push(i);
+    for (const q of w.dev) { const o = {}; for (const k of ['lit', 'on', 'got']) if (q[k]) o[k] = 1; if (q.k === 'box' && Math.abs(q.x - w.st.dev[q.i].x) + Math.abs(q.y - w.st.dev[q.i].y) > 1) { o.x = Math.round(q.x); o.y = Math.round(q.y); } if (Object.keys(o).length) d.push([q.i, o]); }
+    return { m: mapId(w.st), cp: w.cp, ch: Object.keys(w.ch).filter(k => w.ch[k] > 0), tr: Object.keys(w.trig).filter(k => w.trig[k] && k !== 'boss'), b, d, p: w.party.slice(), c: w.cur, t: Math.round(w.playT * 10) / 10, s: { ...w.stats }, sh: w.shard.map((v, i) => v ? i : -1).filter(i => i >= 0), bo: Math.round(w.bond), bg: w.bgm || '' };
+  }
+  function restore(w, s) {
+    const c = s && s.m === mapId(w.st) && w.st.cps[s.cp]; if (!c) return false; w.cp = s.cp; for (const k of s.ch) w.ch[k] = 1; for (const k of s.tr) w.trig[k] = 1; for (const i of s.b) setTile(w, i % w.W, Math.floor(i / w.W), DOT);
+    for (const [i, o] of s.d) if (w.dev[i]) Object.assign(w.dev[i], o); if (s.p.length) { w.party = s.p.slice(0, 4); for (const k of w.party) if (!w.know.includes(k)) w.know.push(k); w.cur = Math.min(s.c, w.party.length - 1); } w.playT = s.t; Object.assign(w.stats, s.s); for (const i of s.sh) w.shard[i] = 1; w.bond = s.bo || 0; w.bgm = s.bg || '';
+    const t = w.st.trigs.find(t => t.hound); if (t && w.trig[t.id] && !w.st.trigs.some(z => z.calm && w.trig[z.id])) w.foes.push(mkFoe(w, 'hound', c[0] * S, -999, { hx: 0, hy: 0 }));
+    Object.assign(w.P, { x: c[0] * S, y: c[1] * S, sx: c[0] * S, sy: c[1] * S }); solids(w); return true;
   }
   function stepPlayer(w, inp, dt) {
     const P = w.P; if (P.inv > 0) P.inv -= dt; if (w.bubble > 0) w.bubble -= dt; if (w.healCd > 0) w.healCd -= dt;
@@ -525,19 +538,22 @@
         case 'lamp': break;
         case 'heart': if (!d.got && Math.abs(P.x - d.x) < 14 && Math.abs(P.y - 12 - d.y) < 22 && (w.hp < w.maxHp || !d.tmp)) { d.got = 1; w.hp < w.maxHp ? heal(w, 1) : bond(w, 10); } break;
         case 'orb': if (!d.got && Math.abs(P.x - d.x) < 16 && Math.abs(P.y - 14 - d.y) < 24) { d.got = 1; bond(w, 100); emit(w, 'orb', { x: d.x, y: d.y }); } break;
-        case 'chest': if (!w.chest && Math.abs(P.x - d.x) < 14 && Math.abs(P.y - d.y) < 14) { w.chest = 1; d.on = 1; emit(w, 'chest', { x: d.x, y: d.y, item: d.item }); } break;
+        case 'chest': if (!(w.chest & d.bit) && Math.abs(P.x - d.x) < 14 && Math.abs(P.y - d.y) < 14) { w.chest |= d.bit; emit(w, 'chest', { x: d.x, y: d.y, item: d.item, bit: d.bit }); } break;
         case 'light': beam(w, d); break;
         case 'door': if (d.cd > 0) d.cd -= dt; else if (Math.abs(P.x - d.x) < 9 && Math.abs(P.y - d.y) < 10 && P.inv <= 9) { const o = w.dev.find(q => q.k === 'door' && q.id === d.id && q !== d); if (o) { emit(w, 'warp', { x: P.x, y: P.y - 14, tx: o.x, ty: o.y - 14 }); P.x = o.x; P.y = o.y; P.vx = P.vy = 0; P.plat = 0; o.cd = 1.2; d.cd = 1.2; } } break;
       }
     }
-    for (const t of w.st.trigs || []) if (!w.trig[t.id] && (!t.need || w.trig[t.need]) && P.x > t.x0 * S && P.x < t.x1 * S && P.y > (t.y0 || 0) * S && P.y - 4 < (t.y1 || 999) * S && P.dead <= 0 && !w.over && (!t.ground || P.ground)) { w.trig[t.id] = 1; if (t.join) join(w, t.join); if (t.boss) startBoss(w, t); if (t.hound) w.foes.push(mkFoe(w, 'hound', P.x, -999, { hx: 0, hy: 0 })); if (t.calm) w.foes = w.foes.filter(f => f.k !== 'hound'); if (t.party) { w.party = t.party.slice(); w.cur = 0; emit(w, 'party', {}); } emit(w, 'trig', { id: t.id, scene: t.scene }); }
+    for (const t of w.st.trigs || []) if (!w.trig[t.id] && (!t.need || w.trig[t.need]) && P.x > t.x0 * S && P.x < t.x1 * S && P.y > (t.y0 || 0) * S && P.y - 4 < (t.y1 || 999) * S && P.dead <= 0 && !w.over && (!t.ground || P.ground)) { w.trig[t.id] = 1; const old = t.join && w.known[t.join]; if (t.join) { if (!old) join(w, t.join, t.out); else if (!w.party.includes(t.join)) { slot(w, t.join, t.out); emit(w, 'party', {}); } }   // 2回目からは、だまって入れかわる
+      if (t.boss) startBoss(w, t); if (t.hound) w.foes.push(mkFoe(w, 'hound', P.x, -999, { hx: 0, hy: 0 })); if (t.calm) w.foes = w.foes.filter(f => f.k !== 'hound'); if (t.party) { w.party = t.party.slice(); w.cur = 0; emit(w, 'party', {}); } if (t.bgm) { w.bgm = t.bgm; emit(w, 'bgm', { k: t.bgm }); } if (!old) emit(w, 'trig', { id: t.id, scene: t.scene }); }
     for (const f of w.fl) if (f.lv !== f.to) { const o = f.lv; f.lv = near(f.lv, f.to, 42 * dt); if (f.lv === f.to) emit(w, 'tideend', {}); for (const r of w.rings) if (r.floe && Math.abs(r.y - o) < 3 && r.x > f.x0 && r.x < f.x1) r.y = f.lv; }
     for (const f of w.fl) if (f.wave) { f.to = f.lv = f.base + Math.sin(w.time / f.wave * 2 * Math.PI) * f.amp; }
   }
   // 閉まった門にはさまった敵を、近い側の外へ出す
   function unstick(w, f) { const F = FOE[f.k], hit = x => tilesHit(w, x - F.hw + 1, f.y - F.hh + 1, x + F.hw - 1, f.y - 2); if (f.ko || F.ghost || !hit(f.x)) return; for (let k = 2; k <= 48; k += 2) for (const x of [f.x - k, f.x + k]) if (!hit(x)) { f.x = x; return; } }
   function gateBusy(w, ch) { const P = w.P; for (let ty = Math.floor((P.y - HH) / S); ty <= Math.floor((P.y - 1) / S); ty++) for (let tx = Math.floor((P.x - HW - 2) / S); tx <= Math.floor((P.x + HW + 2) / S); tx++) if (tile(w, tx, ty) === 48 + +ch) return true; return false; }
-  function join(w, k) { if (!w.know.includes(k)) w.know.push(k); if (!w.party.includes(k)) { if (w.party.length < 4) w.party.push(k); else w.party[3] = k; } w.cur = w.party.indexOf(k); emit(w, 'join', { k, x: w.P.x, y: w.P.y - 20 }); }
+  // 4体そろっていたら out と、いなければ、このステージにいらない相手と入れかわる
+  function slot(w, k, out) { if (w.party.length < 4) { w.party.push(k); return; } let j = w.party.indexOf(out); if (j < 0) for (let i = 0; i < 4; i++) if (!w.st.need.includes(w.party[i]) && !(w.st.joins || []).includes(w.party[i])) j = i; w.party[j < 0 ? 3 : j] = k; }
+  function join(w, k, out) { if (!w.know.includes(k)) w.know.push(k); if (!w.party.includes(k)) slot(w, k, out); w.cur = w.party.indexOf(k); emit(w, 'join', { k, x: w.P.x, y: w.P.y - 20 }); }
   function beam(w, d) {   // 光: タテノコの盾で曲がる。床の盾は上へ、上からの光は投げた向きへ
     let x = d.x, y = d.y, dx = d.dx, dy = d.dy, pts = [[x, y]]; const used = {};
     for (let i = 0; i < 260; i++) {
@@ -577,5 +593,5 @@
       const g = w.goal; if (g && !w.done && Math.abs(P.x - g[0] * S) < 14 && Math.abs(P.y - g[1] * S) < 20 && P.ground) { w.done = true; emit(w, 'goal', { x: g[0] * S, y: g[1] * S }); }
     }
   }
-  root.CORE = { S, HW, HH, T, SK, FAMS, FOE, KASANE, createWorld, cloneWorld, step, solid, solT, tile, tilesHit, boxHit, leafBox, bub, area, jetBox, jetOn, hazBox, moverPos, emit, shoot, near, clamp, rand, hurt, mkFoe, hitBoss, later, heal, join, fluidAt, py, retry };
+  root.CORE = { S, HW, HH, T, SK, FAMS, FOE, KASANE, createWorld, cloneWorld, step, solid, solT, tile, tilesHit, boxHit, leafBox, bub, area, jetBox, jetOn, hazBox, moverPos, emit, shoot, near, clamp, rand, hurt, mkFoe, hitBoss, later, heal, join, fluidAt, py, retry, snap, restore };
 })(typeof window !== 'undefined' ? window : globalThis);

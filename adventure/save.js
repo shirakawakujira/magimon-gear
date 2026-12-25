@@ -1,14 +1,28 @@
 // セーブ、バックアップコード、マギモンギアからの引き継ぎ
 (function (root) {
-  const KEY = 'magimon-adv-save', D = root.DATA, clone = o => JSON.parse(JSON.stringify(o));
-  const blank = () => ({ v: 1, diff: 1, clear: {}, shard: {}, chest: {}, best: {}, medal: {}, join: {}, seen: {}, talk: {}, item: {}, form: {}, forms: {}, hat: {}, party: {}, fav: ['hino', 'fuka', 'kuro', 'aya'], perk: 0, kas: {}, time: 0, gear: 0, end: 0, last: '0-1', stat: { ko: 0, cast: 0, dead: 0, kas: 0 }, opt: null });
+  const KEY = 'magimon-adv7-save', OLDKEY = 'magimon-adv-save', D = root.DATA, clone = o => JSON.parse(JSON.stringify(o));
+  const blank = () => ({ v: 2, diff: 1, clear: {}, shard: {}, chest: {}, best: {}, medal: {}, join: {}, seen: {}, talk: {}, item: {}, form: {}, forms: {}, hat: {}, party: {}, fav: ['hino', 'fuka', 'kuro', 'aya'], perk: 0, kas: {}, mid: {}, moved: 0, time: 0, gear: 0, end: 0, last: 'S1', stat: { ko: 0, cast: 0, dead: 0, kas: 0 }, opt: null });
   const OPT = { bgm: .7, se: .8, shake: true, flash: true, spd: 1 };
   let S = blank(), opt = { ...OPT }, ok = true;
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { ok = false; return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { ok = false; return false; } } };
-  function merge(o) { const b = blank(); if (!o || typeof o !== 'object' || o.v !== 1) return null; for (const k in b) { const t = b[k]; if (o[k] == null) continue; if (typeof t !== typeof o[k] || Array.isArray(t) !== Array.isArray(o[k])) continue; b[k] = t && typeof t === 'object' && !Array.isArray(t) ? { ...t, ...o[k] } : o[k]; } return b; }
-  function load() { let o = null; try { o = JSON.parse(ls.get(KEY)); } catch (e) {} const m = merge(o); let p = null; try { p = JSON.parse(ls.get(KEY + '-opt')); } catch (e) {} if (p) Object.assign(opt, p); if (m) { S = m; return true; } return false; }
+  function merge(o) { const b = blank(); if (!o || typeof o !== 'object') return null; if (o.v === 1) return convert(o); if (o.v !== 2) return null; for (const k in b) { const t = b[k]; if (o[k] == null) continue; if (typeof t !== typeof o[k] || Array.isArray(t) !== Array.isArray(o[k])) continue; b[k] = t && typeof t === 'object' && !Array.isArray(t) ? { ...t, ...o[k] } : o[k]; } return b; }
+  // 25ステージだったころの記録を、7ステージに合わせる。元の記録は、別の名前のまま残す
+  const OLD = { S1: ['0-1'], S2: ['1-1', '1-2', '1-3', '1-B'], S3: ['2-1', '2-2', '2-3', '2-B'], S4: ['3-1', '3-2', '3-3', '3-B'], S5: ['4-1', '4-2', '4-3', '4-B'], S6: ['5-1', '5-2', '5-3', '5-B'], S7: ['6-1', '6-2', '6-B'], SX: ['X-1'] };
+  const OLDN = { S1: 10, S2: 28, S3: 27, S4: 27, S5: 28, S6: 28, S7: 19 }, OLDPERK = [15, 35, 60, 85, 110, 135, 167], OLDTALK = { '1-1': 'pre_S2', '1-3': 's_tree', '2-1': 'pre_S3', '2-3': 's_mine', '3-1': 'pre_S4', '3-3': 's_deep', '4-1': 'pre_S5', '4-2': 's_cave', '4-3': 's_tower', '5-3': 's_light', '6-1': 'pre_S7', 'X-1': 'pre_SX' };
+  const OLDCH = { h_ribbon: '0-1', t_shroom: '1-1', h_flower: '1-2', t_scroll: '1-3', t_vase: '2-1', h_cat: '2-2', t_lamp: '2-3', t_shell: '3-1', h_star: '3-2', h_top: '3-3', t_shard: '4-1', h_crown: '4-2', h_halo: '4-3', t_orb: '5-1', h_flame: '5-2', h_orbit: '5-3', h_horn: '6-1', h_witch: '6-2' };
+  function convert(o) {
+    const q = k => o[k] && typeof o[k] === 'object' ? o[k] : {}, m = merge({ ...clone(o), v: 2, clear: {}, shard: {}, chest: {}, best: {}, medal: {}, party: {}, mid: {}, talk: {}, last: 'S1' }), ST = root.STAGES;
+    for (const k in OLD) { const L = OLD[k], b = L[L.length - 1]; if (q('clear')[b]) m.clear[k] = q('clear')[b]; if (L.includes(o.last)) m.last = k; if (!OLDN[k]) continue;
+      const st = ST[k].build(), got = L.reduce((a, s) => a + bits(q('shard')[s] || 0), 0), n = Math.min(st.shards.length, Math.round(st.shards.length * got / OLDN[k])); if (n) m.shard[k] = 2 ** n - 1;
+      let c = 0; st.dev.filter(d => d.k === 'chest').forEach((d, i) => { if (q('chest')[OLDCH[d.item]]) c |= 1 << i; }); if (c) m.chest[k] = c; }
+    for (const k in q('talk')) { const s = k.replace(/^(pre|win)_/, ''); m.talk[k === 'win_X-1' ? 'win_SX' : OLDTALK[s] && k === 'pre_' + s ? OLDTALK[s] : k] = q('talk')[k]; }
+    // もう もらったごほうびは、減らさない
+    const sum = () => Object.values(m.shard).reduce((a, v) => a + bits(v), 0), old = Object.values(q('shard')).reduce((a, v) => a + bits(v), 0), goal = (D.PERK[OLDPERK.filter(p => old >= p).length - 1] || [0])[0];
+    for (const k in OLDN) { const all = ST[k].build().shards.length; while (sum() < goal && bits(m.shard[k] || 0) < all) m.shard[k] = (m.shard[k] || 0) * 2 + 1; } m.perk = sum(); m.moved = m.clear.S1 ? 1 : 0; return m;
+  }
+  function load() { let o = null; try { o = JSON.parse(ls.get(KEY)); } catch (e) {} if (!o) { try { o = JSON.parse(ls.get(OLDKEY)); } catch (e) {} } let m = null; try { m = merge(o); } catch (e) { root.console && console.error(e); } let p = null; try { p = JSON.parse(ls.get(KEY + '-opt') || ls.get(OLDKEY + '-opt')); } catch (e) {} if (p) Object.assign(opt, p); if (m) { S = m; return true; } return false; }
   const save = () => ls.set(KEY, JSON.stringify(S)), saveOpt = () => ls.set(KEY + '-opt', JSON.stringify(opt));
-  const has = () => { const o = ls.get(KEY); return !!o; };
+  const has = () => !!(ls.get(KEY) || ls.get(OLDKEY));
   function reset(diff) { const o = S; S = blank(); S.diff = diff; if (o.gear && !Object.keys(o.join).length) for (const k of ['gear', 'form', 'forms', 'hat', 'item', 'seen']) S[k] = o[k]; api.S = S; save(); }   // 始める前にギアから引き継いだ分は残す
 
   // ---- コード ----

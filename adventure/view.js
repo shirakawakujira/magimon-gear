@@ -30,7 +30,7 @@
   }
   const E0 = {};
   let P = {}, G = {}, ps = [], fxs = [], shocks = [], amb = [], lights = [], chunks = [], stat = [], par = [];
-  let skin = 'mage', chg = null, t = 0, camX = 0, camY = 0, look = 0, shake = 0, snap = true, sq = 0, blink = 0, flash = 0, flashC = 0xffffff, dark = null, darkI = null, L0 = null, gateT = {}, cpOn = {}, hold = null, zoomT = 0, npcHide = {}, bossT = 0, bossFlash = 0, thaw = 0, heroPose = null, ghost = [], act = {}, W = 480, H = 270, reduced = false;
+  let skin = 'mage', chg = null, t = 0, camX = 0, camY = 0, look = 0, shake = 0, snap = true, sq = 0, blink = 0, flash = 0, flashC = 0xffffff, dark = null, darkI = null, L0 = null, gateT = {}, cpOn = {}, hold = null, zoomT = 0, npcHide = {}, bossT = 0, bossFlash = 0, thaw = 0, heroPose = null, poseT = 0, pal = null, hs = {}, dk = 0, dkIn = 0, ghost = [], act = {}, W = 480, H = 270, reduced = false;
 
   class Main extends Phaser.Scene {
     constructor() { super('Main'); }
@@ -75,7 +75,7 @@
     for (let i = 0; i < 46; i++) amb.push({ x: rnd() * W, y: rnd() * H, s: rnd(), t: rnd() * 9, k: rnd() });
     reset();
   }
-  function reset() { camX = w.P.x - W / 2; camY = w.P.y - H * .6; snap = true; shake = sq = flash = 0; gateT = {}; cpOn = { 0: 1 }; hold = null; npcHide = {}; bossFlash = 0; heroPose = chg = null; ghost = []; act = {}; ps = []; fxs = []; shocks = []; look = 0; thaw = 0; }
+  function reset() { camX = w.P.x - W / 2; camY = w.P.y - H * .6; snap = true; shake = sq = flash = 0; gateT = {}; cpOn = { 0: 1 }; hold = null; npcHide = {}; bossFlash = 0; heroPose = chg = pal = null; hs = { land: -9, brake: -9, idle: 0, aim: 0, v: 0 }; dk = dkIn = 0; ghost = []; act = {}; ps = []; fxs = []; shocks = []; look = 0; thaw = 0; }
   function resize() { if (!sc) return; W = game.scale.width / Z; H = game.scale.height / Z; if (w) { mkDark(); par.forEach((o, i) => { if (i) o.setSize(W, 320); }); } snap = true; }
 
   // ---- つぶ、輪、1回だけの絵 ----
@@ -138,7 +138,7 @@
       case 'jump': se('jump', .5, .96 + rnd() * .08); sq = .14; burst(e.x, e.y, 5, DUST[st.theme], 50, { a: UP, w: 3, g: 60, l: .3 }); break;
       case 'boing': se('boing', .8, .95 + rnd() * .1); sq = .24; burst(e.x, e.y, 12, COL.teke, 90, { a: UP, w: 2.6 }); break;
       case 'splash': se('splash', .6); burst(e.x, e.y, 16, COL.fuka, 130, { a: UP, w: 1.6, g: 360, r: 14, ry: 2 }); break; case 'swim': se('swim', .5); burst(e.x, e.y - 10, 5, COL.fuka, 40, { g: -60 }); break;
-      case 'ground': sq = -Math.min(.22, e.v / 1500); se('ground', Math.min(.7, e.v / 420)); burst(e.x, e.y, 6, DUST[st.theme], 60, { a: UP, w: 3, g: 100, l: .3 }); break;
+      case 'ground': if (e.v > 230) hs.land = t; sq = -Math.min(.22, e.v / 1500); se('ground', Math.min(.7, e.v / 420)); burst(e.x, e.y, 6, DUST[st.theme], 60, { a: UP, w: 3, g: 100, l: .3 }); break;
       case 'step': se('step', .3, .9 + rnd() * .2); burst(e.x - p.face * 5, e.y, 2, DUST[st.theme], 30, { a: UP, w: 2, g: 80, l: .25 }); break;
       case 'fall': se('fall', .9); quake(4); burst(e.x, e.y - 8, 20, e.kind === 'lava' ? COL.hino : [0xc8a4ff, 0xffffff], 150, { a: UP, w: 1.6 }); break;
       case 'back': snap = true; burst(e.x, e.y - 14, 18, [0xc8a4ff, 0xffffff], 90, { g: 0 }); shock(e.x, e.y - 14, 34, 0xc8a4ff, .4); break;
@@ -149,19 +149,20 @@
       case 'dash': se('dash', .8); quake(2); break; case 'repel': se('reflect', .9, .8); quake(4); shock(e.x, e.y, 60, 0xffffff, .4); burst(e.x, e.y, 24, COL.kado, 180); break;
       case 'plate': se('plate', .7); break; case 'creak': se('creak', .5); break;
       case 'orb': se('orb', 1); shock(e.x, e.y, 80, 0xd0a0ff, .6); burst(e.x, e.y, 30, [0xd0a0ff, 0xffffff, 0xffd24a], 150, { g: 0 }); break;
-      case 'chest': freeze(.1); se('chest', 1); burst(e.x, e.y - 14, 40, COL.gold, 190, { a: UP, w: 1.8, g: 260, l: 1 }); shock(e.x, e.y - 14, 60, 0xffe08a, .6); act.item = { t, x: e.x, y: e.y - 26, k: e.item }; break;
+      case 'chest': freeze(.1); se('chest', 1); burst(e.x, e.y - 14, 40, COL.gold, 190, { a: UP, w: 1.8, g: 260, l: 1 }); shock(e.x, e.y - 14, 60, 0xffe08a, .6); act.item = { t, x: e.x, y: e.y - 26, k: e.item, bit: e.bit }; break;
       case 'party': se('swap', .8); shock(p.x, p.y - 14, 70, 0xffffff, .5); break;
       case 'join': se('join', 1); burst(e.x, e.y, 40, famCol(e.k), 170, { g: 0, l: .9 }); shock(e.x, e.y, 90, famCol(e.k)[2], .7, 4); npcHide[e.k] = 1; break;
       case 'swap': se('swap', .45); act.swap = t; break;
       case 'shard': se('shard', .7, 1 + .04 * (w.stats.shard % 8)); burst(e.x, e.y, 14, COL.gold, 100, { g: 0 }); shock(e.x, e.y, 26, 0xffe08a, .3, 2); break;
       case 'check': se('check', .9); w.st.cps.forEach((q, i) => { if (Math.abs(q[0] * 16 - e.x) < 3 && Math.abs(q[1] * 16 - e.y) < 3) cpOn[i] = 1; }); burst(e.x, e.y - 34, 22, COL.gold, 90, { g: 0, l: .7 }); shock(e.x, e.y - 34, 46, 0xffe08a, .5); break;
-      case 'goal': se('clear', .9); heroPose = 18; burst(e.x, e.y - 10, 70, [0xffd24a, 0xffffff, 0xff8ac0, 0x6ee0e8], 230, { a: UP, w: 2.6, g: 200, l: 1.2 }); shock(e.x, e.y - 10, 160, 0xffe08a, .9, 5); break;
+      case 'goal': se('clear', .9); setPose('win'); burst(e.x, e.y - 10, 70, [0xffd24a, 0xffffff, 0xff8ac0, 0x6ee0e8], 230, { a: UP, w: 2.6, g: 200, l: 1.2 }); shock(e.x, e.y - 10, 160, 0xffe08a, .9, 5); break;
       case 'goalopen': se('solve', 1); shock(e.x, e.y, 120, 0xffe08a, .9, 4); burst(e.x, e.y, 50, COL.gold, 160, { a: UP, w: 2, g: -20, l: 1.2 }); break;
       case 'boss': bossT = t; break;
       case 'bphase': freeze(.25); quake(10); doFlash(0xffffff, .7); se('phase', 1); shock(e.x, e.y, 220, 0xff4a7a, .9, 6); burst(e.x, e.y, 50, [0xff4a7a, 0xffffff, 0x8a3ad0], 240, { g: 0, l: .9 }); break;
       case 'bdead': freeze(.5); quake(12); doFlash(0xffffff, 1); se('bdead', 1); act.bdead = t; break;
       case 'spawn': se('boing', .4, .8); burst(e.x, e.y, 10, DUST[st.theme], 80); break; case 'bheal': burst(e.x, e.y, 6, [0x8af08a, 0xffffff], 50, { g: -70, r: 70 }); se('heal', .25, .8, .3); break;
       case 'bbreak': freeze(.1); quake(6); se('crit', 1, .8); shock(e.x, e.y, 90, 0xffffff, .5); burst(e.x, e.y, 30, COL.kuro, 200); break;
+      case 'bstun': freeze(.16); quake(8); doFlash(0xffffff, .35); se('crit', 1, .7); shock(e.x, e.y, 130, 0xffe08a, .6, 5); burst(e.x, e.y, 40, [0xffffff, ...(COL[e.why] || COL.gold)], 220, { g: 120, l: .8 }); break;
       case 'bfake': se('warp', .6); sprite('rift', 8, e.x, e.y); if (e.ox != null) burst(e.ox, e.y, 18, COL.navi, 90, { g: 0 }); break; case 'bdoor': se('warp', .8, .8); [e.a, e.b].forEach(q => shock(q[0], q[1], 40, 0xb0a0ff, .5)); break;
       case 'kasaneReady': break;
     }
@@ -172,7 +173,8 @@
   function draw(dt, o = {}) {
     if (!w || !par.length) return; W = game.scale.width / Z; H = game.scale.height / Z; t += dt; const p = w.P, cam = sc.cameras.main, f8 = Math.floor(t * 14) % 8, th = st.theme; for (const k in G) G[k].clear(); lights.length = 0; reduced = o.low;
     // カメラ
-    const LW = st.w * 16, LH = st.h * 16; let tx, ty; look += ((p.face * 36 + p.vx * .13) - look) * Math.min(1, dt * 3);
+    const LW = st.w * 16, LH = st.h * 16, tune = w.bgm || st.bgm, inD = st.darks.some(q => p.x > q[0] * 16 && p.x < q[1] * 16) ? 1 : 0, kd = snap ? 1 : 1 - Math.exp(-dt * 2.6); dkIn += (inD - dkIn) * kd; dk += ((inD ? .9 : tune === 'cave' && st.darks.length ? 0 : AMB[tune] || 0) - dk) * kd; let tx, ty;   // 暗い所は、ステージの一部だけのこともある
+    look += ((p.face * 36 + p.vx * .13) - look) * Math.min(1, dt * 3);
     if (hold) { tx = hold.x - W / 2; ty = hold.y - H * .55; } else if (w.lock && w.bossOn) { const A = w.lock; tx = A[2] - A[0] <= W ? (A[0] + A[2]) / 2 - W / 2 : clamp(p.x - W / 2, A[0] - 8, A[2] + 8 - W); ty = clamp(p.y - H * .72, A[3] + 40 - H, A[3] + 40 - H); } else { tx = p.x + look - W / 2; ty = p.y - H * (p.climb || p.swim ? .52 : .64) + (p.vy > 250 ? 30 : 0); }
     tx = clamp(tx, 8, Math.max(8, LW - W - 8)); ty = clamp(ty, 0, Math.max(0, LH - H - 4)); const kx = snap ? 1 : 1 - Math.exp(-dt * (hold ? 4 : 8)), ky = snap ? 1 : 1 - Math.exp(-dt * (hold ? 4 : Math.abs(ty - camY) > 70 ? 8 : 5)); snap = false; camX += (tx - camX) * kx; camY += (ty - camY) * ky; shake = Math.max(0, shake - dt * 20);
     const q = SAVE.opt.shake ? Math.min(shake, 8) : 0, sx = Math.round(camX + (rnd() - .5) * q * 2), sy = Math.round(camY + (rnd() - .5) * q * 2); cam.setScroll(sx, sy); V.cam = [sx, sy];
@@ -190,22 +192,22 @@
     for (const s of shocks) { s.t += dt; const u = s.t / s.l; if (u >= 1) continue; G.add.lineStyle(Math.max(1, Math.round(s.w * (1 - u))), s.c, 1 - u).strokeCircle(Math.round(s.x), Math.round(s.y), s.r * (1 - (1 - u) * (1 - u))); } shocks = shocks.filter(s => s.t < s.l);
     const keep = [], g = G.part; for (const a of ps) { a.t += dt; if (a.t >= a.l) continue; a.vy += a.g * dt; a.x += a.vx * dt; a.y += a.vy * dt; const s = a.t > a.l * .6 ? Math.max(1, a.s - 1) : a.s; if (vis(a.x, a.y, 4)) g.fillStyle(a.c).fillRect(Math.round(a.x), Math.round(a.y), s, s); keep.push(a); } ps = keep;
     ambient(dt, sx, sy); marks(p, o);
-    if (act.item && t - act.item.t < 2.2) { const u = t - act.item.t, y = act.item.y - Math.min(20, u * 60); im('top', 'items', M.items.indexOf(act.item.k), act.item.x, y, { s: 2 }); glow(act.item.x, y, 40, 0xffe08a, .6); }
+    if (act.item && t - act.item.t < 2.4) { const u = t - act.item.t, k = clamp((u - .25) / .3, 0, 1), e = k * k * (3 - 2 * k), x = act.item.x + (p.x - act.item.x) * e, y = (act.item.y - Math.min(16, u * 64)) * (1 - e) + (p.y - 60) * e; im('top', 'items', M.items.indexOf(act.item.k), x, y, { s: 2 }); glow(x, y, 40, 0xffe08a, .6); }
     // 暗さ
-    const a = st.dark ? .9 : AMB[st.bgm] || 0; darkI.visible = a > 0; if (a > 0) {
-      light(p.x, p.y - 16, st.dark ? 92 : 130); const c = dark.context, dw = dark.width, dh = dark.height; c.globalCompositeOperation = 'copy'; c.globalAlpha = 1; c.fillStyle = `rgba(6,4,18,${a})`; c.fillRect(0, 0, dw, dh); c.globalCompositeOperation = 'destination-out';
+    const a = dk; darkI.visible = a > .01; if (a > .01) {
+      light(p.x, p.y - 16, 130 - 38 * dkIn); const c = dark.context, dw = dark.width, dh = dark.height; c.globalCompositeOperation = 'copy'; c.globalAlpha = 1; c.fillStyle = `rgba(6,4,18,${a})`; c.fillRect(0, 0, dw, dh); c.globalCompositeOperation = 'destination-out';
       for (const [x, y, r, k] of lights) { const X = (x - sx) / 2, Y = (y - sy) / 2, R = r / 2 * (1 + Math.sin(t * 7 + x) * .02); if (X < -R || Y < -R || X > dw + R || Y > dh + R) continue; c.globalAlpha = k; c.imageSmoothingEnabled = false; c.drawImage(L0, Math.round(X - R), Math.round(Y - R), Math.round(R * 2), Math.round(R * 2)); } dark.refresh();
     }
     flash = Math.max(0, flash - dt * 2.6); sc.flashR.setVisible(flash > .01).setSize(W, H).setFillStyle(flashC, Math.min(1, flash)); bossFlash -= dt;
     for (const k in P) P[k].end();
   }
   function ambient(dt, sx, sy) {
-    const g = G.part, th = st.theme, z = AMB[st.bgm] >= .3; for (const a of amb) {
+    const g = G.part, th = st.theme, deep = dkIn > .5; for (const a of amb) {
       a.t += dt; let vx = 0, vy = 0, c = 0xffffff, s = 1, on = 1;
       if (th === 'forest') { vx = Math.sin(a.t * 1.3 + a.k * 9) * 9; vy = Math.cos(a.t + a.k * 5) * 6 + (a.k > .6 ? 10 : -2); c = a.k > .6 ? 0x9ad87a : 0xf0ff9a; on = a.k > .6 || Math.sin(a.t * 2.4) > -.2; s = a.k > .85 ? 2 : 1; if (a.k <= .6 && on && a.s > .6) glow(sx + a.x, sy + a.y, 9, 0xe8ff80, .35); }
       else if (th === 'fire') { vy = -16 - a.s * 34; vx = Math.sin(a.t * 2 + a.k * 9) * 12; c = a.k > .5 ? 0xffa83a : 0xff6a2a; s = a.k > .8 ? 2 : 1; on = Math.sin(a.t * 6 + a.k * 20) > -.5; }
       else if (th === 'sea') { vy = -10 - a.s * 20; vx = Math.sin(a.t * 1.6 + a.k * 9) * 7; c = a.k > .7 ? 0xd8fff8 : 0x7ad8d0; s = a.k > .85 ? 2 : 1; }
-      else if (th === 'ice') { const wi = (st.winds || []).length ? 1.6 : 1; vy = 24 + a.s * 40; vx = (-14 - a.s * 22) * wi; c = 0xffffff; s = a.s > .6 ? 2 : 1; if (st.dark) { vy = 8; vx = 3; on = a.k > .6; } }
+      else if (th === 'ice') { const wi = (st.winds || []).length ? 1.6 : 1; vy = 24 + a.s * 40; vx = (-14 - a.s * 22) * wi; c = 0xffffff; s = a.s > .6 ? 2 : 1; if (deep) { vy = 8; vx = 3; on = a.k > .6; } }
       else if (th === 'star') { vy = -3 - a.s * 7; c = a.k > .5 ? 0xffe08a : 0xc8b0ff; on = Math.sin(a.t * 3 + a.k * 20) > 0; }
       else { vy = -8 - a.s * 16; vx = Math.sin(a.t + a.k * 9) * 10; c = a.k > .6 ? 0xff7ac0 : 0x8a5ad0; s = a.k > .8 ? 2 : 1; }
       const par = .4 + a.s * .8; a.x += vx * dt - ((sx - (a.px ?? sx)) * par); a.y += vy * dt - ((sy - (a.py ?? sy)) * par); a.px = sx; a.py = sy; a.x = ((a.x % W) + W) % W; a.y = ((a.y % H) + H) % H; if (on) g.fillStyle(c, .4 + a.s * .5).fillRect(Math.round(sx + a.x), Math.round(sy + a.y), s, s);
@@ -222,7 +224,7 @@
   }
   function goal(q, f8) { const x = q[0] * 16, y = q[1] * 16; im('bk', 'ring_gold', f8, x, y - 1); for (let i = 0; i < 4; i++) G.add.fillStyle(0xffd24a, .1).fillRect(x - 34 + i * 7, y - 90 + i * 8, 68 - i * 14, 90 - i * 8); glow(x, y - 20, 90, 0xffc83a, .35 + Math.sin(t * 3) * .08); light(x, y - 20, 120); if (rnd() < .4) ps.push({ x: x + (rnd() - .5) * 60, y, vx: 0, vy: -46, g: 0, l: 1.3, t: 0, c: rnd() < .5 ? 0xffd24a : 0xfff0a0, s: 2 }); }
   function npc(d, f8) {
-    if (npcHide[d.k] || (w.trig['join_' + d.k] && V.pend !== d.k)) return; const x = d.x * 16, y = d.y * 16, f = Math.floor(t * 2.2) % 2, bob = d.fly ? Math.round(Math.sin(t * 3) * 4) - 8 : 0, form = d.k; if (!d.frozen) im('bk', 'ring_' + d.k, f8, x, y - 1);
+    if (npcHide[d.k] || (w.trig['join_' + d.k] && V.pend !== d.k) || (w.known[d.k] && w.party.includes(d.k) && V.pend !== d.k)) return; const x = d.x * 16, y = d.y * 16, f = Math.floor(t * 2.2) % 2, bob = d.fly ? Math.round(Math.sin(t * 3) * 4) - 8 : 0, form = d.k; if (!d.frozen) im('bk', 'ring_' + d.k, f8, x, y - 1);
     if (d.frozen && thaw < 1) { mon('mon', form, 2, x, y, { hat: null, tint: 0x9ac8ff }); im('front', 'ice', 0, x, y + 2, { oy: 1, s: 1.15, a: .8 - thaw * .8 }); light(x, y - 20, 60, .7); if (rnd() < .06) burst(x, y - 24, 1, COL.itu, 20, { r: 34, g: 0 }); } else mon('mon', form, d.k === 'guta' ? 2 : f, x, y + 1 + bob, { hat: null, fx: w.P.x > x === (d.k !== 'kado') ? false : true });
     glow(x, y - 16, 50, famCol(d.k)[1], .3); light(x, y - 16, 80); if (d.k === 'guta' && rnd() < .02) burst(x + 14, y - 30, 1, [0xffffff], 12, { g: -20, l: 1.4, s: 3 });
   }
@@ -249,7 +251,7 @@
         case 'door': im('bk', 'door', Math.floor(t * 6 + d.id * 2) % 4, x, y + 1, { oy: 1 }); glow(x, y - 22, 46, 0xb07aff, .4); light(x, y - 22, 70); break;
         case 'heart': if (!d.got) { im('front', 'bigheart', Math.floor(t * 4) % 2, x, y + Math.sin(t * 3) * 2); glow(x, y, 26, 0xff6a90, .35); } break;
         case 'orb': if (!d.got) { im('front', 'orb', Math.floor(t * 8) % 4, x, y + Math.sin(t * 2.4) * 3); glow(x, y, 40, 0xc090ff, .5); light(x, y, 60); } break;
-        case 'chest': { const u = act.item ? t - act.item.t : 9; im('bk', 'chest', w.chest ? (u < .15 ? 1 : 2) : 0, x, y + 1, { oy: 1 }); if (!w.chest) { glow(x, y - 12, 28, 0xffd24a, .2 + Math.sin(t * 2.4) * .1); light(x, y - 12, 46, .7); } break; }
+        case 'chest': { const got = w.chest & d.bit, u = act.item && act.item.bit === d.bit ? t - act.item.t : 9; im('bk', 'chest', got ? (u < .15 ? 1 : 2) : 0, x, y + 1, { oy: 1 }); if (!got) { glow(x, y - 12, 28, 0xffd24a, .2 + Math.sin(t * 2.4) * .1); light(x, y - 12, 46, .7); } break; }
       }
     }
   }
@@ -296,7 +298,7 @@
   function kasane(K, f8) {
     const c = KCOL[K.k], bob = Math.sin(t * 3) * 3, f = K.cd > .45 ? 2 + Math.floor(t * 10) % 2 : Math.floor(t * 3) % 2, p = w.P, left = K.life - K.t, a = left < 1.6 && Math.floor(t * 14) % 2 ? .5 : 1, big = K.t < .25 ? 1 + (1 - K.t / .25) * 1.2 : 1;
     if (K.k === 'ayame') { for (const q of K.pl) { const g = G.mid, x = q.x, y = q.y; g.lineStyle(3, 0x1f7a34, a).lineBetween(x - 40, y + 1, x + 40, y + 1); g.lineStyle(1, 0xffe0f0, a).lineBetween(x - 40, y, x + 40, y); for (let i = -3; i <= 3; i++) g.lineStyle(1, 0xff8ac0, .5 * a).lineBetween(x + i * 12, y, x + i * 5, y + 9); g.fillStyle(0xff8ac0, a).fillRect(x - 41, y - 2, 4, 4).fillRect(x + 38, y - 2, 4, 4); } im('ring', 'k_ayame', f, K.x, K.y + bob + 40, { oy: 1, a: .95 * a, s: big }); }
-    else if (K.k === 'kagami') { const h = heroFrame(p); im('hero', 'mage2', h, K.x, p.y + 1, { s: fine('mage2'), oy: 43 / 44, fx: p.face > 0 && !p.climb, a }); glow(K.x, p.y - 16, 40, 0x8af0d0, .5); light(K.x, p.y - 16, 80); if (rnd() < .5) burst(K.x, p.y - 14, 1, COL.teke, 30, { g: -20, r: 24 }); }
+    else if (K.k === 'kagami') { const h = heroFrame(p); im('hero', 'mage2', h < 100 ? h : BASE[h - 100] || 0, K.x, p.y + 1, { s: fine('mage2'), oy: 43 / 44, fx: p.face > 0 && !p.climb, a }); glow(K.x, p.y - 16, 40, 0x8af0d0, .5); light(K.x, p.y - 16, 80); if (rnd() < .5) burst(K.x, p.y - 14, 1, COL.teke, 30, { g: -20, r: 24 }); }
     else if (K.k === 'wada') { im('mon', 'k_wada', Math.floor(t * 8) % 4, p.x - p.face * 4, p.y + 16, { oy: 1, fx: p.face < 0, a }); for (let i = -2; i <= 2; i++) im('front', 'waterhead', (f8 + i + 8) % 8, p.x + i * 20, p.y + 14 + Math.sin(t * 9 + i) * 2, { s: .8, a: .9 * a }); if (rnd() < .9) burst(p.x - p.face * 34, p.y + 10, 2, COL.fuka, 130, { a: UP - p.face * .8, w: 1 }); }
     else if (K.k === 'kadomori') { im('hero', 'k_kadomori', p.dash ? 2 + Math.floor(t * 16) % 2 : Math.floor(t * (Math.abs(p.vx) > 20 ? 9 : 3)) % 2, p.x, p.y + 1, { oy: 1, fx: p.face < 0, a, r: p.dash ? p.dash.y * p.face * .4 : 0 }); if (p.dash && rnd() < .9) ghost.push({ x: p.x, y: p.y, f: 2, t: 0, c: 0x8a94ff, k: 'k_kadomori', fx: p.face < 0 }); }
     else im('mon', 'k_' + K.k, f, K.x, K.y + bob + 34, { oy: 1, fx: p.face < 0, a, s: big });
@@ -305,10 +307,23 @@
   }
 
   // ---- 主人公 ----
-  function heroFrame(p) {
-    if (heroPose != null) return heroPose === 18 ? 18 + Math.floor(t * 4) % 2 : heroPose; if (w.over > 0) return p.ground || w.over > .5 ? 17 : 16; if (p.hurt > 0) return 16; if (p.dash) return 22;
-    if (p.climb) return 14 + (p.climbMove ? Math.floor(t * 8) % 2 : 0); if (p.stick) return 14; if (p.castT < .17 && p.castDir) return p.castDir[1] < 0 ? 12 : p.castDir[1] > 0 ? 13 : 11; if (p.pull) return 22; if (p.swim && !p.ground) return 20 + Math.floor(t * 4) % 2;
-    if (!p.ground) return p.vy < 30 || p.water ? 9 : 10; if (Math.abs(p.vx) > 25 && !p.water && !GAME.cut) return 3 + Math.floor(t * 13) % 6; return blink > 3.25 ? 2 : Math.floor(t * 2.2) % 2;
+  // コマの番号: 0から はもとの絵、100から は動きを足した絵 (mage_b)。現代の姿 (me_b) は、近い絵に読みかえる
+  const BASE = { 10: 0, 11: 0, 12: 0, 16: 1, 17: 0, 18: 3, 19: 0, 28: 0, 29: 11, 30: 12, 31: 13, 32: 10, 33: 9, 34: 9, 39: 17 }, MEB = { 0: 9, 1: 8, 2: 7, 3: 8, 4: 7, 5: 9, 6: 7, 7: 8, 8: 9, 9: 8, 13: 12, 14: 7, 15: 9, 16: 0, 17: 1, 18: 2, 19: 2, 20: 5, 21: 5, 22: 6, 23: 6, 24: 3, 25: 4, 26: 4, 27: 10, 37: 12, 39: 11 };
+  const beat = (u, n, r) => Math.floor(u * r) % n, POSE = {
+    win: u => 100 + (u < .5 ? Math.floor(u * 8) : 4 + beat(u, 2, 4)), joy: u => 106 + beat(u, 4, 7), pet: u => u < .2 ? 110 : 111 + beat(u, 2, 4), item: u => u < .12 ? 113 : 114 + beat(u, 2, 4), hat: u => 120 + Math.min(3, Math.floor(u * 4)),
+    nod: u => u < 1 && beat(u, 2, 4) === 0 ? 135 : 0, think: () => 136, fist: () => 137, sad: () => 138, wow: () => 127,
+  };
+  const setPose = (k, wait = 0) => { heroPose = k; poseT = t + wait; }, heroSheet = f => f < 100 ? [skin, f] : skin === 'me' ? (f - 100 in MEB ? ['me_b', MEB[f - 100]] : ['me', BASE[f - 100] || 0]) : ['mage_b', f - 100];
+  function idle(p, o, dt) {   // 立っているとき。上や下を見る、しばらく待つと帽子を直したりギアを見たりする
+    const calm = !GAME.cut && !w.bossOn && p.castT > .5 && !o.aim; hs.idle = calm ? hs.idle + dt : 0; hs.aim = o.aim && !GAME.cut ? hs.aim + dt : 0; if (hs.aim > .1 && p.castT > .3) return o.aim === 'u' ? 127 : 128;
+    const u = hs.idle % 15; if (u > 6 && u < 7.4) return 120 + Math.min(3, Math.floor((u - 6) * 3)); if (u > 11.5 && u < 14) return u < 11.8 ? 124 : 125 + beat(u, 2, 2); return blink > 3.25 ? 2 : Math.floor(t * 2.2) % 2;
+  }
+  function moves(p, dt) { const v = Math.abs(p.vx); if (dt > 0) { if (p.ground && !p.dash && p.hurt <= 0 && hs.v > 100 && (v < hs.v - dt * 700 || p.face * p.vx < -30)) hs.brake = t; hs.v = v; } }
+  function heroFrame(p, o = E0, dt = 0) {
+    if (typeof heroPose === 'string') { const u = t - poseT; if (u >= 0) return POSE[heroPose](u); } else if (heroPose != null) return heroPose; if (w.over > 0) return w.over > .8 ? 139 : p.ground || w.over > .5 ? 17 : 16; if (p.hurt > 0) return 16; if (p.dash) return 22;
+    if (p.climb) return 14 + (p.climbMove ? Math.floor(t * 8) % 2 : 0); if (p.stick) return 14; if (p.castT < .17 && p.castDir) { const q = p.castDir[1] < 0 ? 1 : p.castDir[1] > 0 ? 2 : 0; return p.castT < .09 ? [11, 12, 13][q] : 129 + q; } if (p.pull) return 22; if (p.swim && !p.ground) return 20 + Math.floor(t * 4) % 2;
+    if (!p.ground) { hs.idle = 0; return p.wind ? 133 + beat(t, 2, 5) : p.vy < 30 || p.water ? 9 : beat(t, 2, 8) ? 132 : 10; } const v = Math.abs(p.vx); if (!GAME.cut && !p.water) { if (t - hs.brake < .11 && v > 6) return v > 70 ? 118 : 119; if (v > 25) { hs.idle = 0; return 3 + Math.floor(t * 13) % 6; } }
+    if (t - hs.land < .17) return t - hs.land < .08 ? 116 : 117; return idle(p, o, dt);
   }
   function morph(p, dt) {   // 着がえ: 金の陣が足もとから頭へのぼり、光の中で姿が変わる
     const a = chg; chg += dt; const y = p.y - 4 - 44 * clamp((a - .15) / .7, 0, 1), k = a < .15 ? a / .15 : a > 1 ? Math.max(0, 1 - (a - 1) / .3) : 1; im('hero', 'ring_gold', Math.floor(t * 14) % 8, p.x, y, { a: k, s: .62 }); im('hero', 'ring_gold', Math.floor(t * 10) % 8, p.x, p.y - 2, { a: k * .8, s: .9 }); glow(p.x, p.y - 20, 50 + 50 * clamp(a, 0, 1), 0xffe08a, .7 * k); light(p.x, p.y - 20, 120 * k);
@@ -319,7 +334,8 @@
     const p = w.P; sq += (0 - sq) * Math.min(1, dt * 11); blink = (blink + dt) % 3.4; ghost = ghost.filter(g => (g.t += dt) < .28); for (const g of ghost) if (g.t >= 0) im('mon', g.k || skin, g.f, g.x, g.y + 1, { s: g.k ? 1 : fine(skin), oy: g.k ? 1 : 43 / 44, fx: g.fx, fill: g.c, a: .5 * (1 - g.t / .28) });
     if (p.launch > .1 && rnd() < .7) ghost.push({ x: p.x, y: p.y, f: 9, t: .06, c: 0xff9a3a, fx: p.face < 0 });
     if (p.dead > 0) return; if (w.kas && w.kas.k === 'kadomori') return; if (p.inv > 0 && !GAME.cut && !w.over && Math.floor(t * 18) % 2 && !w.kas) return;
-    const f = heroFrame(p), q = { oy: 43 / 44, fx: (p.stick ? p.face < 0 : p.face < 0 && !p.climb), sx: (1 - sq * .8) * fine(skin), sy: (1 + sq) * fine(skin) }; if (chg != null) morph(p, dt); im('hero', skin, f, p.x, p.y + 1, q); if (chg != null && chg > .25 && chg < 1.25) im('hero', skin, f, p.x, p.y + 1, { ...q, fill: 0xfff6d0, a: chg < .85 ? Math.min(1, (chg - .25) / .4) : (1.25 - chg) / .4 }); if (p.water && rnd() < .6) burst(p.x, p.y, 1, COL.fuka, 70, { r: 18, l: .3 }); if (p.wind && rnd() < .5) burst(p.x, p.y - 10, 1, COL.kaze, 40, { r: 24, g: -60, l: .3 });
+    moves(p, dt); const [hk, f] = heroSheet(heroFrame(p, o, dt)), sk = f === (hk === 'me_b' ? 2 : 18) && /_b$/.test(hk) && Math.abs(p.vx) > 20, q = { oy: 43 / 44, fx: sk ? p.vx < 0 : p.face < 0 && (!!p.stick || !p.climb), sx: (1 - sq * .8) * fine(skin), sy: (1 + sq) * fine(skin) }; if (pal) { const K = SAVE.formOf(pal.k), sh = M.sheet[K + '_s'] || M.sheet[K], a = clamp((t - pal.t) / .18, 0, 1), px = p.x + p.face * (13 + Math.min(30, sh[0] / 2)); mon('mon', K, 3, px, p.y + 1 - Math.abs(Math.sin((t - pal.t) * 7)) * 3, { fx: p.face > 0 === (K !== 'kado'), sx: a, sy: a }); glow(px, p.y - 14, 44, famCol(pal.k)[1], .4); if (rnd() < .12) burst(px, p.y - sh[1], 1, [0xff8ab0, 0xffd0e0], 20, { g: -30, l: .9, s: 3 }); }
+    if (chg != null) morph(p, dt); im('hero', hk, f, p.x, p.y + 1, q); if (chg != null && chg > .25 && chg < 1.25) im('hero', hk, f, p.x, p.y + 1, { ...q, fill: 0xfff6d0, a: chg < .85 ? Math.min(1, (chg - .25) / .4) : (1.25 - chg) / .4 }); if (p.water && rnd() < .6) burst(p.x, p.y, 1, COL.fuka, 70, { r: 18, l: .3 }); if (p.wind && rnd() < .5) burst(p.x, p.y - 10, 1, COL.kaze, 40, { r: 24, g: -60, l: .3 });
     if (w.bubble > 0) { const a = w.bubble < 1.5 && Math.floor(t * 12) % 2 ? .35 : .9; im('front', 'bubbig', Math.floor(t * 3) % 2, p.x, p.y - 16, { a, s: 1 + Math.sin(t * 4) * .03 }); }
     if (w.bond >= 100 && !w.kas) { glow(p.x, p.y - 16, 34 + Math.sin(t * 6) * 4, 0xffd24a, .32); if (rnd() < .3) burst(p.x, p.y, 1, COL.gold, 30, { r: 26, g: -80, l: .7 }); }
   }
@@ -337,7 +353,7 @@
     const fz = f.fz > 0, bb = f.bb > 0, mv = F.fly ? 7 : 4, fr = fl ? 5 : fz ? 2 : bb || f.st > .3 ? 5 : tl ? 4 : (f.k === 'rat' || f.k === 'shan') && f.s === 2 ? Math.floor(t * 14) % 2 : Math.floor(t * mv + f.id) % 2, jit = tl ? Math.round((rnd() - .5) * 2) : fz && f.fz < 1 ? Math.round((rnd() - .5) * 2) : 0, hop = !F.fly && f.s !== 1 && !fz ? Math.abs(Math.sin(t * 7 + f.id)) * 1.5 : 0, fx = f.k === 'shan' ? f.dir < 0 : f.dir > 0;
     im('foe', 'e_' + f.k, fr, f.x + jit, f.y + 1 - hop, { oy: 1, fx, fill: fl, tint: fz ? 0x9ad0ff : f.k === 'hunt' ? 0xffffff : undefined, sy: tl ? .9 : f.k === 'moon' && !f.g ? 1.1 : 1, sx: tl ? 1.08 : 1, a: f.k === 'hunt' ? .92 : 1 });
     if (fz) { im('front', 'ice', 0, f.x, f.y + 2, { oy: 1, a: .62, sx: (F.hw * 2 + 10) / 36, sy: (F.hh + 5) / 52 }); } if (bb) im('front', 'goobub', Math.floor(t * 4) % 2, f.x, f.y - F.hh / 2, { s: 1.1 }); if (f.st > .3 && !fz && !bb) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; G.ui.fillStyle(0xffe08a).fillRect(Math.round(f.x + Math.cos(a) * 10), Math.round(f.y - F.hh - 6 + Math.sin(a) * 3), 2, 2); }
-    if (f.k === 'hunt') { glow(f.x, f.y - 14, 30, 0xb03ae0, .4); if (rnd() < .4) burst(f.x, f.y - 12, 1, [0x3a1a5a, 0x8a3ad0], 20, { g: -10, r: 16, l: .6 }); } if (f.k === 'migo') glow(f.x, f.y - 20, 16, 0x7af0ff, .3); if (st.dark) light(f.x, f.y - 14, 30, .6);
+    if (f.k === 'hunt') { glow(f.x, f.y - 14, 30, 0xb03ae0, .4); if (rnd() < .4) burst(f.x, f.y - 12, 1, [0x3a1a5a, 0x8a3ad0], 20, { g: -10, r: 16, l: .6 }); } if (f.k === 'migo') glow(f.x, f.y - 20, 16, 0x7af0ff, .3); if (dkIn > .1) light(f.x, f.y - 14, 30, .6);
     if (f.hp < f.mh && f.hp > 0) { const wd = 18, x = Math.round(f.x - wd / 2), y = Math.round(f.y - F.hh - 7); G.ui.fillStyle(0x140a20).fillRect(x - 1, y - 1, wd + 2, 4); G.ui.fillStyle(0xff5a7a).fillRect(x, y, Math.max(1, Math.round(wd * f.hp / f.mh)), 2); }
   }
 
@@ -349,6 +365,7 @@
     if (calm) { fr = Math.floor(t * 3) % 4; if (B.dead < 2.9) wf = 2.9 - B.dead; if (rnd() < .25) burst(x + (rnd() - .5) * 100, y - rnd() * 110, 1, [0xffffff, 0xffe08a, 0xc8a4ff], 30, { g: -50, l: 1.4 }); }
     else if (D0) { const u = B.dead; x += (rnd() - .5) * Math.max(0, 6 - u * 2); a = u > 1.8 ? clamp(1 - (u - 1.8) / 1.1, 0, 1) : 1; if (u < 2.2 && rnd() < .5) { const ex = x + (rnd() - .5) * 100, ey = y - 20 - rnd() * 90; sprite('hit', 5, ex, ey, { s: 1 + rnd() }); burst(ex, ey, 10, [0xffffff, 0xffd24a, 0xff7ac0], 170); quake(4); if (rnd() < .5) se('crash', .5, .8 + rnd() * .5, .06); } if (u > 1.8 && rnd() < .8) burst(x + (rnd() - .5) * 90, y - rnd() * 90, 3, [0xffffff, 0xffe08a, 0xc8a4ff], 60, { g: -120, l: 1.2 }); if (Math.floor(u * 9) % 2 && u < 1.8) wf = .6; }
     if (B.s === 'change') { sy *= 1 + Math.sin(t * 30) * .03; if (rnd() < .8) burst(x, y - 60, 3, COL.navi, 160, { g: 0, l: .6 }); }
+    if (B.k === 'kaka' && B.s === 'spin' && !D0) { const r = B.n ? 22 : 6 + B.at * 14; sx *= Math.cos(t * r) >= 0 ? Math.max(.35, Math.cos(t * r)) : Math.min(-.35, Math.cos(t * r)); if (B.n && rnd() < .8) burst(x - B.dir * 30, B.A[3] - 4, 2, DUST[st.theme], 110, { a: UP, w: 2 }); }
     if (B.guard) { glow(x, y - 46, 90, 0x6af08a, .4 + Math.sin(t * 6) * .1); for (let i = 0; i < 3; i++) if (i < 3 - (B.gh || 0)) G.add.lineStyle(2, 0x9affa0, .7).strokeCircle(x, y - 46, 58 + i * 5); }
     if (B.k === 'tob') {
       const cy = y - 28, n = 8, sp = B.s === 'ringshot' ? 3 : B.s === 'rush' ? 6 : .9; B._a = (B._a || 0) + .016 * sp; const R = 47 + Math.sin(t * 2) * 3 + (B.s === 'cross' ? 8 : 0); G.low.lineStyle(2, 0xd0a040, .6 * a).strokeCircle(x, cy, R); for (let i = 0; i < n; i++) { const q = B._a + i * PI / 4, ox = x + Math.cos(q) * R, oy = cy + Math.sin(q) * R; im('foe', 'orb', (Math.floor(t * 8) + i) % 4, ox, oy, { tint: ORB[i], s: .8, a }); glow(ox, oy, 24, ORB[i], .5 * a); }
@@ -357,7 +374,7 @@
     if (B.k === 'cthu' && !D0) { const s = B.A[3]; if (rnd() < .3) burst(x, Math.min(s, y) - 4, 1, COL.fuka, 60, { r: 90, ry: 4, a: UP, w: 1 }); }
     if (B.k === 'hast' && !D0) { if (B.fk) for (const q of B.fk) im('foe', k, fr, q, y + 4, { oy: 1, a: .92 }); if (rnd() < .8) burst(x, B.A[3] - 2, B.fk ? 2 : 1, [0xffffff, 0xd0e8ff], 40, { r: 44, ry: 2, g: -40, l: .7 }); }
     const base = B.k === 'hast' || B.k === 'kao' || B.k === 'tick' ? 4 : 5; if ((!D0 || calm) && a > 0) G.low.fillStyle(0x000000, .28).fillEllipse(x, B.A[3] + 1, 90, 8);
-    im('foe', k, fr, x, y + base, { oy: 1, a, sx, sy }); if (wf > 0) im('foe', k, fr, x, y + base, { oy: 1, a: a * wf, sx, sy, fill: 0xffffff }); const gc = { haha: 0x5ad06a, tick: 0xffa03a, cthu: 0x3ad0a0, hast: 0xffd84a, kao: B.ph > 1 ? 0xff3a5a : 0x9a5aff }[B.k]; glow(x, y - 50, 100, gc, (B.ph > 1 ? .3 : .18) * a); light(x, y - 50, 170);
+    im('foe', k, fr, x, y + base, { oy: 1, a, sx, sy }); if (wf > 0) im('foe', k, fr, x, y + base, { oy: 1, a: a * wf, sx, sy, fill: 0xffffff }); const gc = { kaka: 0xffc83a, haha: 0x5ad06a, tick: 0xffa03a, cthu: 0x3ad0a0, hast: 0xffd84a, kao: B.ph > 1 ? 0xff3a5a : 0x9a5aff }[B.k]; glow(x, y - 50, 100, gc, (B.ph > 1 ? .3 : .18) * a); light(x, y - 50, 170);
     if (B.soft && !D0) for (let i = 0; i < 4; i++) { const q = t * 5 + i * PI / 2; G.ui.fillStyle(0xffe08a).fillRect(Math.round(x + Math.cos(q) * 26), Math.round(y - 112 + Math.sin(q) * 6), 3, 3); } if (B.ph > 1 && !D0 && rnd() < .5) burst(x, y - 40, 1, [gc, 0xffffff], 40, { r: 110, g: -70, l: .9 });
   }
 
@@ -393,6 +410,6 @@
   // 画面のつぶだけを動かす (会話中)
   const V = window.VIEW = {
     COL, KCOL, ready: false, boot(parent, s) { const E = Phaser.Scale; game = V.game = new Phaser.Game({ type: Phaser.AUTO, parent, pixelArt: true, banner: false, disableContextMenu: true, audio: { noAudio: true }, input: { keyboard: false, mouse: false, touch: false, gamepad: false }, scale: { mode: E.NONE, width: s.w * Z, height: s.h * Z, zoom: s.z / Z }, scene: Main }); return game; },
-    load, build, clear() { clear(); w = null; for (const k in P) P[k].end(); for (const k in G) G[k].clear(); if (darkI) darkI.visible = false; sc.flashR.setVisible(false); }, reset, resize, fit(s) { const g = game.scale; if (s.w * Z === g.width && s.h * Z === g.height && s.z / Z === g.zoom) return; g.setZoom(s.z / Z); g.resize(s.w * Z, s.h * Z); resize(); }, on, draw, burst, shock, quake, flash: doFlash, sprite, setWorld(x) { w = x; }, focus(h) { hold = h; }, pose(p) { heroPose = p; }, thaw(v) { thaw = v; }, tease: k => { npcHide[k] = 1; }, snap() { snap = true; }, change() { chg = 0; }, zoom(v) { const c = game.canvas, x = w.P.x - camX, y = w.P.y - 22 - camY; if (reduced && v > 1) return; c.style.transition = 'transform .4s'; if (v > 1) c.style.transformOrigin = `${x / W * 100}% ${y / H * 100}%`; c.style.transform = v > 1 ? `scale(${v})` : ''; }, get skin() { return skin; }, set skin(v) { skin = v; }, get stop() { return stop; }, set stop(v) { stop = v; }, get t() { return t; }, toScreen: (x, y) => [x - camX, y - camY],
+    load, build, clear() { clear(); w = null; for (const k in P) P[k].end(); for (const k in G) G[k].clear(); if (darkI) darkI.visible = false; sc.flashR.setVisible(false); }, reset, resize, fit(s) { const g = game.scale; if (s.w * Z === g.width && s.h * Z === g.height && s.z / Z === g.zoom) return; g.setZoom(s.z / Z); g.resize(s.w * Z, s.h * Z); resize(); }, on, draw, burst, shock, quake, flash: doFlash, sprite, setWorld(x) { w = x; }, focus(h) { hold = h; }, pose: setPose, pal(k) { pal = k ? { k, t } : null; }, thaw(v) { thaw = v; }, tease: k => { npcHide[k] = 1; }, snap() { snap = true; }, change() { chg = 0; }, zoom(v) { const c = game.canvas, x = w.P.x - camX, y = w.P.y - 22 - camY; if (reduced && v > 1) return; c.style.transition = 'transform .4s'; if (v > 1) c.style.transformOrigin = `${x / W * 100}% ${y / H * 100}%`; c.style.transform = v > 1 ? `scale(${v})` : ''; }, get skin() { return skin; }, set skin(v) { skin = v; }, get stop() { return stop; }, set stop(v) { stop = v; }, get t() { return t; }, toScreen: (x, y) => [x - camX, y - camY],
   };
 })();
